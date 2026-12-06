@@ -1,6 +1,9 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
   const rewards={login:40,practice:60};
+  const dailyCoins={login:2,practice:3};
+  const companions=["Kaavi","Ichihime","Yui Yagi"];
+  const pools=[{slot:5,petRate:.01},{slot:6,petRate:.02},{slot:7,petRate:.04},{slot:8,petRate:.08}];
   const firstLevelCost=200, levelCostGrowth=50, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
   const coinIndex=rank=>Math.max(0,rank-2);
@@ -16,14 +19,14 @@ const Saves = (() => {
     return {level:completed+1,earned:xp-threshold(completed),required:firstLevelCost+completed*levelCostGrowth};
   }
   function fresh(now){
-    return {game:"Calculus",version:5,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
+    return {game:"Calculus",version:7,pets:[],equipped:null,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
       inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
     const validDate=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
       Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
-    if(!s || s.game!=="Calculus" || ![1,2,3,4,5].includes(s.version) || typeof s.id!=="string" ||
+    if(!s || s.game!=="Calculus" || ![1,2,3,4,5,6,7].includes(s.version) || typeof s.id!=="string" ||
       !/^[a-f\d-]{36}$/i.test(s.id) || ![s.xp,s.streak,s.attempts].every(count) ||
       s.streak>s.attempts || !(s.lastQuestion===null || Curriculum.bank.some(q=>q.id===s.lastQuestion)) ||
       typeof s.lastLogin!=="string" || !Number.isFinite(Date.parse(s.lastLogin)) ||
@@ -57,7 +60,13 @@ const Saves = (() => {
          !run.ids.every(id=>pool.has(id)) || !count(run.index) || run.index>=size ||
          !count(run.score) || run.score>run.index) throw Error("Invalid chapter challenge.");
     }
-    return {game,version:5,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    const roster=version===6?["GPT","DeepSeek","Claude"]:companions;
+    const saved=version<6?[]:s.pets, selected=version<6?null:s.equipped;
+    if(!Array.isArray(saved) || saved.some(p=>!roster.includes(p)) || new Set(saved).size!==saved.length ||
+       (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
+    const pets=saved.map(p=>companions[roster.indexOf(p)]);
+    const equipped=selected===null?null:companions[roster.indexOf(selected)];
+    return {game,version:7,pets,equipped,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
@@ -103,7 +112,38 @@ const Saves = (() => {
     if(s.daily[task]) return false;
     s.daily[task]=true;
     s.xp+=rewards[task];
+    s.inventory[0]+=dailyCoins[task];
     return true;
+  }
+  function fuse(s,slot){
+    if(!Number.isInteger(slot) || slot<0 || slot>=5) throw Error("Fusion ends at Coin-A.");
+    if(s.inventory[slot]<5) throw Error("Fusion requires five matching coins.");
+    s.inventory[slot]-=5;
+    s.inventory[slot+1]++;
+    return items[slot+1].name;
+  }
+  function drawOdds(s,slot){
+    const pool=pools.find(p=>p.slot===slot);
+    if(!pool) throw Error("Unknown pool.");
+    const missing=companions.filter(p=>!s.pets.includes(p));
+    const petRate=missing.length?pool.petRate:0;
+    const weights=2**(slot+1)-1;
+    const coins=items.slice(0,slot+1).map((item,i)=>({coin:i,name:item.name,chance:(1-petRate)*2**(slot-i)/weights}));
+    return coins.concat(missing.map(pet=>({pet,name:pet,chance:petRate/missing.length})));
+  }
+  function drawPool(s,slot){
+    const odds=drawOdds(s,slot);
+    if(s.inventory[slot]<1) throw Error("One matching coin is required.");
+    let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
+    const prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
+    s.inventory[slot]--;
+    if(prize.pet) s.pets.push(prize.pet);
+    else s.inventory[prize.coin]++;
+    return prize;
+  }
+  function equip(s,pet){
+    if(pet!==null && !s.pets.includes(pet)) throw Error("Draw this character to unlock the card.");
+    s.equipped=pet;
   }
   function begin(s,sectionId){
     const section=Curriculum.sections.find(item=>item.id===sectionId);
@@ -160,5 +200,5 @@ const Saves = (() => {
     if(correct) s.inventory[slot]++;
     return {difficulty,streak,sectionBonus,total,coin:correct ? items[slot].name : null};
   }
-  return {key,dayKey,progress,rewards,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyCoins,companions,pools,drawOdds,drawPool,equip,fuse,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

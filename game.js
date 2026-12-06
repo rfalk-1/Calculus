@@ -2,6 +2,7 @@
 const app=document.getElementById("app"), file=document.getElementById("file"), notice=document.getElementById("notice");
 let screen="menu", player=null, attempt=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
 let selectedChapter=0;
+let packTab="coins", poolSlot=5, drawResult="";
 const chapterTitles=["Essential Integration Formula Sheet","Using the Fundamental Theorem of Calculus"];
 const paths={
  play:"<path d='m7 4 12 8-12 8z'/>",folder:"<path d='M3 7V5h6l2 3h9v2M3 9h18l-3 10H3z'/>",
@@ -38,7 +39,8 @@ function instructions(){
  <section><h2>Definite integrals</h2><p>Enter the value of the integral. For an improper integral that diverges to positive infinity, enter <code>\\infty</code>.</p></section>
  <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. At Level 9, a perfect Chapter 1 challenge earns 300 XP. You can resume a run from the study desk.</p></section>
  <section><h2>Chapter 1</h2><p>Sections open from Levels 5–9 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
- <section><h2>Daily tasks</h2><p>Each local day, logging in earns ${Saves.rewards.login} XP and submitting your first regular practice answer earns ${Saves.rewards.practice} XP. Both rewards are added automatically.</p></section>
+ <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyCoins.login} Coin-F. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyCoins.practice} Coin-F. Both rewards are added automatically.</p></section>
+ <section><h2>Coins and characters</h2><p>In the Backpack, fuse five identical coins into one coin of the next quality, up to A. Spend one matching coin in a pool to receive a coin or unlock a character. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your collection in the Backpack. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
  <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
  <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
@@ -46,7 +48,7 @@ function instructions(){
 }
 function taskRow(id,label){
  const done=player.daily[id];
- return `<div class="task"><div>${label}<small>+${Saves.rewards[id]} XP</small></div><span class="task-status ${done?"done":""}">${done?"✓ Complete":"Pending"}</span></div>`;
+ return `<div class="task"><div>${label}<small>+${Saves.rewards[id]} XP · +${Saves.dailyCoins[id]} Coin-F</small></div><span class="task-status ${done?"done":""}">${done?"✓ Complete":"Pending"}</span></div>`;
 }
 function desk(){
  const {level,earned,required}=Saves.progress(player.xp);
@@ -58,17 +60,40 @@ function desk(){
  const challengeLabel=level<c.level?"Unlocks at Level "+c.level:run?`Resume · ${run.index} / ${c.size} answered`:`${c.size} questions · Perfect clear +${c.bonus} XP`;
  const chapterNav=chapterTitles.map((title,ch)=>`<button data-act="chapter-${ch}" class="secondary" aria-pressed="${selectedChapter===ch}" ${ch===1&&!player.cleared[0]?"disabled":""}>Chapter ${ch}</button>`).join("");
  return page(`${previous()}<h1>Study desk</h1><nav class="chapter-nav" aria-label="Chapters">${chapterNav}</nav><div class="dashboard-grid"><section class="study"><span class="meta">Chapter <span class="chapter-number">${selectedChapter}</span></span><h2>${chapterTitles[selectedChapter]}</h2><div class="section-list">${choices}<button class="section-choice" data-act="challenge-${selectedChapter}" ${level<c.level?"disabled":""}>${icon("play")}<span><strong>Chapter challenge${player.cleared[selectedChapter]?" ✓":""}</strong><small>${challengeLabel}</small></span></button></div></section>
- <section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section></div>
+ <div><section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section>${player.equipped?`<figure class="featured-card">${CharacterCards.portrait(player.equipped)}<figcaption>${player.equipped}</figcaption></figure>`:""}</div></div>
  <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("backpack","Backpack","secondary end","bag")}${button("export","Export save","link","disk")}</div>`,false);
 }
 function backpack(){
+ const nav=["coins","pools","characters"].map(tab=>`<button class="secondary" data-act="pack-${tab}" aria-pressed="${packTab===tab}">${tab[0].toUpperCase()+tab.slice(1)}</button>`).join("");
+ const content=packTab==="coins"?coinShelf():packTab==="pools"?poolView():companionView();
+ return page(`${previous("desk","Study desk")}<h1>Backpack</h1><nav class="chapter-nav" aria-label="Backpack">${nav}</nav>${content}`,false);
+}
+function coinShelf(){
  const collected=player.inventory.filter(count=>count>0).length;
  const rows=Saves.items.map(({name,quality},index)=>{
    const count=player.inventory[index];
-   return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong></div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
+   const fuse=index<5?`<button class="row-fuse" data-act="fuse-${index}" ${count<5?"disabled":""}>5 → 1 ${Saves.items[index+1].name}</button>`:"";
+   return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong>${fuse}</div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
  }).join("");
- return page(`${previous("desk","Study desk")}<h1>Backpack</h1><p class="meta">${collected} / ${Saves.items.length} collected</p><ul class="collection">${rows}</ul>`,false);
+ return `<p class="meta">${collected} / ${Saves.items.length} held</p><ul class="collection">${rows}</ul>`;
+}
+function poolView(){
+ const tabs=Saves.pools.map(({slot})=>`<button class="secondary" data-act="pool-${slot}" aria-pressed="${slot===poolSlot}">${Saves.items[slot].quality}</button>`).join("");
+ const item=Saves.items[poolSlot], held=player.inventory[poolSlot];
+ const odds=Saves.drawOdds(player,poolSlot);
+ const rows=odds.map(o=>`<li><span>${o.name}</span><span>${(100*o.chance).toFixed(2)}%</span></li>`).join("");
+ const petChance=Math.round(odds.reduce((sum,o)=>sum+(o.pet?o.chance:0),0)*100);
+ return `<section class="box"><h2>${item.quality} pool</h2><nav class="chapter-nav" aria-label="Pool quality">${tabs}</nav><p>1 ${item.name} per draw · ${held} held · ${petChance}% character chance</p>
+ <button class="primary" data-act="draw-${poolSlot}" ${held<1?"disabled":""}>Draw for 1 ${item.name}</button>
+ <p class="draw-result" role="status">${drawResult}</p><details><summary>Drop rates</summary><ul class="odds">${rows}</ul></details></section>`;
+}
+function companionView(){
+ const cards=Saves.companions.map(name=>{
+   const owned=player.pets.includes(name), active=player.equipped===name;
+   return `<li class="character-card">${CharacterCards.portrait(name)}<h2>${name}</h2><button class="secondary" data-act="equip-${active?"none":name}" ${owned?"":"disabled"}>${active?"Remove from desk":owned?"Display at desk":"Locked"}</button></li>`;
+ }).join("");
+ return `<p class="meta">${player.pets.length} / ${Saves.companions.length} unlocked</p><ul class="character-list">${cards}</ul><p class="art-credit">Character artwork · <a href="https://mahjongsoul.yo-star.com/characters" target="_blank" rel="noopener">Mahjong Soul</a> · Catfood Studio / Yostar</p>`;
 }
 function xpLine(){
  const {level,earned,required}=Saves.progress(player.xp);
@@ -84,7 +109,7 @@ function quiz(){
 function review(){
  const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}${equation?`<div class="equation">${equation}</div>`:""}</div></div>`).join("");
  const {difficulty,streak,sectionBonus,total}=result.reward;
- const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP`).join("");
+ const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP · +${Saves.dailyCoins[task]} Coin-F`).join("");
  const r=result.reward, challenging=r.chapter!==undefined;
  const reward=challenging?[r.coin?"+1 "+r.coin:"",total?"+"+total+" XP":""].filter(Boolean).join(" · "):
    result.correct?`+${total} XP · Difficulty ${difficulty} + Section ${sectionBonus} + Streak ${streak}<br>+1 ${r.coin}`:`${total} XP`;
@@ -129,7 +154,7 @@ function showAwards({s,awards,previousLevel,value}){
    Curriculum.challenges.forEach((c,ch)=>{if(previousLevel<c.level && c.level<=level && (ch===0 || s.cleared[0])) lines.push("Unlocked: Chapter "+ch+" challenge")});
  }
  if(value?.firstClear && value.chapter===0) lines.push("Chapter 1 unlocked");
- if(awards.length) lines.push(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP`).join(" · "));
+ if(awards.length) lines.push(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP · +${Saves.dailyCoins[task]} Coin-F`).join("\n"));
  if(lines.length) flash(lines.join("\n"),level>previousLevel?9000:4000);
 }
 async function activeUpdate(fn){
@@ -154,9 +179,24 @@ async function action(id){
      s.lastLogin=now.toISOString();
      if(id==="restore") s.activeAttempt=null;
    },{create:id==="start",incoming:id==="restore"?imported:null});
-   player=tx.s;selectedChapter=0;imported=null;go("desk");showAwards(tx);return;
+   player=tx.s;selectedChapter=0;packTab="coins";drawResult="";imported=null;go("desk");showAwards(tx);return;
  }
  if(id==="backpack"){go("backpack");return}
+ if(screen==="backpack"){
+   if(id.startsWith("pack-")){packTab=id.slice(5);drawResult="";render();return}
+   if(id.startsWith("pool-")){poolSlot=Number(id.slice(5));drawResult="";render();return}
+   if(id.startsWith("fuse-")){
+     const tx=await activeUpdate(s=>Saves.fuse(s,Number(id.slice(5))));
+     render();flash("Fused +1 "+tx.value);return;
+   }
+   if(id.startsWith("draw-")){
+     const {value}=await activeUpdate(s=>Saves.drawPool(s,Number(id.slice(5))));
+     drawResult=value.pet?`Character unlocked · ${value.pet}`:`Received +1 ${value.name}`;render();CharacterCards.show(value);return;
+   }
+   if(id.startsWith("equip-")){
+     const name=id.slice(6);await activeUpdate(s=>Saves.equip(s,name==="none"?null:name));render();return;
+   }
+ }
  if(id==="chapter-0" || id==="chapter-1"){
    const ch=Number(id.slice(-1));
    if(ch===0 || player.cleared[0]){selectedChapter=ch;go("desk")}

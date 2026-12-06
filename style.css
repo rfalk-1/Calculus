@@ -71,6 +71,48 @@ h1,h2,h3{font-family:var(--serif);font-weight:400}
 .item-slot span{font:14px var(--mono)}
 .item-slot.owned{color:var(--ink);border-color:#cdd2ea;background:#eef0fb}
 .item-slot.owned span{color:var(--blue)}
+.row-fuse{display:block;margin-top:6px;padding:3px 7px;background:var(--paper);border:1px solid var(--line);border-radius:3px;font:12px var(--mono)}
+.row-fuse:disabled,.character-card button:disabled{opacity:.55}
+.odds{padding:0;max-width:380px;list-style:none}
+.odds li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+.odds li span:last-child{font-family:var(--mono)}
+.box summary{cursor:pointer}
+.draw-result:empty{display:none}
+.draw-result:not(:empty){font-weight:600;color:var(--blue)}
+.character-list{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:18px;padding:0}
+.character-card,.featured-card{border:1px solid var(--line);border-radius:5px;overflow:hidden;text-align:center}
+.character-card h2,.featured-card figcaption{margin:12px 0;font:28px/1.1 var(--serif)}
+.character-card button{margin:0 0 14px}
+.featured-card{margin:14px 0 0}
+.character-art{isolation:isolate;position:relative;height:clamp(220px,28vw,320px);overflow:hidden;background:radial-gradient(ellipse at 50% 32%,#ffffff3d,transparent 62%),var(--card-color);display:grid;place-items:end center}
+.featured-card .character-art{height:235px}
+.character-art:before,.character-art:after{content:"";position:absolute;pointer-events:none}
+.character-art:before{width:68%;aspect-ratio:1;border:1px solid var(--card-gold);border-radius:50%;top:12%;opacity:.65;box-shadow:0 0 0 5px #ffffff10}
+.character-art:after{inset:7px;border:1px solid var(--card-gold);opacity:.6}
+.character-art img{position:relative;width:100%;height:100%;min-height:0;object-fit:contain;object-position:center bottom;padding:12px 8px 0;filter:drop-shadow(2px 4px 5px #10162866)}
+.art-credit{font:12px var(--sans);color:var(--quiet)}
+.art-credit a{color:inherit}
+#draw-reveal{width:min(400px,calc(100% - 32px));max-height:calc(100svh - 24px);box-sizing:border-box;text-align:center;color:#f7efdd;background:radial-gradient(ellipse at 48% 35%,#394759,#182132 65%);border:1px solid #c1ac80;border-radius:8px;padding:18px 20px;overflow:auto;box-shadow:0 16px 64px #10152280}
+#draw-reveal::backdrop{background:#0e1424ae}
+.reveal-stage{height:min(310px,46svh);position:relative;display:grid;place-items:center;perspective:900px}
+.reveal-ring{position:absolute;height:85%;aspect-ratio:1;border:1px dashed #d8c38b99;border-radius:50%;transform:rotate(-24deg)}
+.reveal-ring:after{content:"✦";position:absolute;right:5%;top:12%;color:#fff0cc}
+.reveal-card{height:90%;aspect-ratio:2/3;position:relative;transform-style:preserve-3d;transform:rotateY(180deg)}
+.card-back,.card-face{position:absolute;inset:0;display:grid;place-items:center;border:1px solid #cfb583;border-radius:5px;overflow:hidden;backface-visibility:hidden}
+.card-back{background:repeating-linear-gradient(40deg,transparent 0 11px,#bdac7a24 11px 12px),#24314b;box-shadow:inset 0 0 0 5px #293650,inset 0 0 0 6px #a9966c}
+.card-back span{display:grid;place-items:center;width:56%;aspect-ratio:1;border:1px solid #c9b88d;border-radius:50%;font:italic 54px var(--serif);background:#26344c}
+.card-face{transform:rotateY(180deg);background:radial-gradient(ellipse at 50% 45%,#485577,#263450 70%)}
+.card-face .character-art{width:100%;height:100%}
+.draw-medal{width:64%;aspect-ratio:1;display:grid;place-items:center;border:4px double #f1ddb5;border-radius:50%;background:linear-gradient(145deg,#a67f44,#eedcb1 46%,#ad8546 62%,#e6cd99);box-shadow:0 4px 16px #14182099,inset 0 0 0 5px #8f6d3999;color:#352a1f;font:italic 32px var(--serif)}
+.reveal-caption small{font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#e3d1a7}
+.reveal-caption h2{font:36px/1.1 var(--serif);margin:6px 0 14px}
+#draw-reveal .secondary{color:#fff4de;border-color:#ae9d7c;background:#303b4c}
+#draw-reveal[data-phase=opening] .reveal-card{animation:turn-card 1.15s ease-in-out both}
+#draw-reveal[data-phase=opening] .reveal-ring{animation:trace-ring 1.15s ease-out both}
+#draw-reveal[data-phase=opening] .reveal-caption{visibility:hidden}
+@keyframes turn-card{0%{transform:translateY(18px) scale(.8) rotateY(-35deg)}35%{transform:translateY(-5px) rotateY(0)}78%{transform:rotateY(186deg)}100%{transform:rotateY(180deg)}}
+@keyframes trace-ring{from{transform:scale(.75) rotate(-120deg);opacity:0}to{transform:scale(1) rotate(-24deg);opacity:1}}
+@media(prefers-reduced-motion:reduce){#draw-reveal[data-phase=opening] .reveal-card,#draw-reveal[data-phase=opening] .reveal-ring{animation:none}}
 .meter{height:5px;background:#dddeda;border-radius:8px;overflow:hidden;max-width:220px;flex:1}
 .meter i{display:block;height:100%;background:var(--blue)}
 .link{font-size:14px;padding:8px 0}
