@@ -99,15 +99,27 @@ function xpLine(){
  const {level,earned,required}=Saves.progress(player.xp);
  return `<div class="quiz-xp"><span>Level ${level}</span><progress aria-label="Level progress" max="${required}" value="${earned}"></progress><span>${earned} / ${required} XP</span></div>`;
 }
+function questionPrompt(q){
+ const task=q.task?`<p class="question-task">${Formula.prose(q.task)}</p>`:"";
+ return task+`<div class="prompt">${q.prompt || Formula.wrap(Formula.integral(q.question,q.bounds))}</div>`;
+}
+function submittedAnswer(answer){
+ try{return Formula.render(answer)}
+ catch{
+   const code=document.createElement("code");
+   code.textContent=answer;
+   return code.outerHTML;
+ }
+}
 function quiz(){
  const challenging=attempt.chapter!==undefined;
  const title=challenging?"Chapter "+attempt.chapter+" challenge":"Practice";
  const count=challenging?`Question ${attempt.number} / ${Curriculum.challenges[attempt.chapter].size} · `:"";
- return page(`${previous("desk","Study desk")}${xpLine()}<h1>${title}</h1><div class="meta">${count}§ ${question.section} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div>${question.task?`<p class="question-task">${question.task}</p>`:""}<div class="prompt">${question.prompt || Formula.wrap(Formula.integral(question.question,question.bounds))}</div>
+ return page(`${previous("desk","Study desk")}${xpLine()}<h1>${title}</h1><div class="meta">${count}§ ${question.section} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div>${questionPrompt(question)}
  <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${question.kind==="expression"?"Expression in x":question.bounds||question.kind==="scalar"?"Value":"F(x)+C"}" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
 }
 function review(){
- const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}${equation?`<div class="equation">${equation}</div>`:""}</div></div>`).join("");
+ const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${Formula.prose(label)}${equation?`<div class="equation">${equation}</div>`:""}</div></div>`).join("");
  const {difficulty,streak,sectionBonus,total}=result.reward;
  const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP · +${Saves.dailyCoins[task]} Coin-F`).join("");
  const r=result.reward, challenging=r.chapter!==undefined;
@@ -116,6 +128,8 @@ function review(){
  const summary=challenging?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${r.done?Curriculum.challenges[r.chapter].size:attempt.number}${r.perfect?" · Perfect clear":""}${r.firstClear && r.chapter===0?" · Chapter 1 unlocked":""}</p>`:"";
  const next=challenging?button("challenge-"+r.chapter,r.done?"Try again":"Next question","primary","arrow"):button("practice-"+question.section,"Next practice","primary","arrow");
  return page(`${previous("desk","Study desk")}${xpLine()}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${reward}${daily}</span></div>${summary}
+ <section class="review-question"><h2>Question</h2>${questionPrompt(question)}</section>
+ <section class="review-answer"><h2>Your answer</h2><div class="equation">${submittedAnswer(result.answer)}</div></section>
  <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${next}${button("desk","Study desk")}</div>`);
 }
 function loadView(){
@@ -244,7 +258,7 @@ app.addEventListener("submit",e=>{
    const correct=question.kind==="expression"?Formula.correctExpression(answer,question.answer,question.positive):
      question.bounds || question.kind==="scalar"?Formula.correctValue(answer,question.answer):Formula.correct(answer,question.question);
    const tx=await activeUpdate((s,now)=>Saves.finish(s,attempt,correct,now));
-   result={correct,reward:tx.value,awards:tx.awards};go("review");
+   result={correct,answer,reward:tx.value,awards:tx.awards};go("review");
  });
 });
 file.onchange=async()=>{

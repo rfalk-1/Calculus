@@ -3,20 +3,22 @@ const Formula = (() => {
   const names = new Set("sin cos tan cot sec csc asin acos atan arcsin arccos arctan ln log exp abs sqrt frac dfrac tfrac pi e x C".split(" "));
   const aliases = {asin:"arcsin", acos:"arccos", atan:"arctan", log:"ln", dfrac:"frac", tfrac:"frac"};
   const inverse = {sin:"arcsin", cos:"arccos", tan:"arctan"};
-  function parse(source) {
+  // Symbols used only by authored lesson text, outside the answer grammar.
+  const lessonSymbol=/^(?:[abcfFghtuvOθ∞][′″‴]?|d[xutvθ])$/;
+  function parse(source,lesson=false) {
     if (source.length > 350) throw Error("Length");
     const input = source.trim().replace(/^\$(.*)\$$/,"$1").replace(/\\(?:left|right)(?![a-z])/g,"")
       .replace(/\\(?:cdot|times)(?![a-zA-Z])|[×·⋅]/g,"*").replace(/\\(?:lvert|rvert|vert)\b/g,"|")
       .replace(/\\(?:mathrm|operatorname)\{(C|e|sin|cos|tan|cot|sec|csc|arcsin|arctan|ln|exp|abs)\}/g," $1 ")
       .replace(/\\[,;! ]|\\(?:quad|qquad)\b/g," ").replace(/−/g,"-").replace(/π/g,"\\pi");
     const tokens = [];
-    const lex = /\s+|\\[a-zA-Z]+|[a-zA-Z]+|\d+(?:\.\d*)?|\.\d+|[-+*/^(){}|]/gy;
+    const lex = /\s+|\\[a-zA-Z]+|[a-zA-Zθ]+[′″‴]?|∞|\d+(?:\.\d*)?|\.\d+|[-+*/^(){}|]/gy;
     for (let i=0; i<input.length;) {
       lex.lastIndex=i;
       const match=lex.exec(input);
       if (!match) throw Error("Token");
       let s=match[0].replace(/^\\/,"");
-      if (/^[a-z]+$/i.test(s) && !names.has(s)) {
+      if (/^[a-z]+$/i.test(s) && !names.has(s) && !(lesson && lessonSymbol.test(s))) {
         // Juxtaposed single-letter variables, e.g. Cx.
         if (/^[xeC]+$/.test(s)) tokens.push(...s);
         else throw Error("Name");
@@ -47,6 +49,10 @@ const Formula = (() => {
       if(eat("|")) return op("abs",group("|",true));
       const t=tokens[i++];
       if(t==="x" || t==="C" || t==="pi" || t==="e") return op(t);
+      if(lesson && t && lessonSymbol.test(t)){
+        if(/^[fFgOh]/.test(t) && peek()==="(") return op("call",t,arg());
+        return op("symbol",t);
+      }
       if(t && /^(?:\d|\.)/.test(t)) return op("num",Number(t));
       if(t==="frac") return op("/",arg(),arg());
       if(t==="sqrt") return op("sqrt",arg());
@@ -170,6 +176,12 @@ const Formula = (() => {
   }
   function markup(n,outer=0){
     const [k,a,b]=n;
+    if(k==="symbol" || k==="call"){
+      if(a.startsWith("d")) return "<mrow><mi mathvariant='normal'>d</mi><mi>"+a[1]+"</mi></mrow>";
+      const base="<mi>"+a[0]+"</mi>";
+      const name=a.length===1 ? base : "<msup>"+base+"<mo>"+a[1]+"</mo></msup>";
+      return k==="call" ? "<mrow>"+name+"<mo>⁡</mo>"+fence(markup(b))+"</mrow>" : name;
+    }
     if(k==="num") return "<mn>"+a+"</mn>";
     if(["x","e","C","pi"].includes(k)) return "<mi>"+(k==="pi"?"π":k)+"</mi>";
     let s;
@@ -197,6 +209,13 @@ const Formula = (() => {
   const body=s=>markup(parse(s));
   const isInfinity=s=>/^\+?\s*(?:\\infty|∞)$/.test(s.trim().replace(/^\$(.*)\$$/,"$1").trim());
   const scalarBody=s=>isInfinity(s)?"<mo>∞</mo>":body(s);
+  // Dollar-delimited fragments in trusted question-bank prose use the same MathML layout.
+  function prose(text){
+    const operators={"<":"&lt;",">":"&gt;","=":"=","≠":"≠","≥":"≥","≤":"≤"};
+    return text.replace(/\$([^$]+)\$/g,(_,expr)=>wrap(expr.split(/([=<>≠≥≤])/).map(part=>
+      Object.hasOwn(operators,part)?"<mo>"+operators[part]+"</mo>":markup(parse(part.trim(),true))
+    ).join("")));
+  }
   function integral(s,bounds,variable="x"){
     const sign=bounds?"<msubsup><mo>∫</mo>"+bounds.map(scalarBody).join("")+"</msubsup>":"<mo>∫</mo>";
     const integrand=markup(parse(s),2).replaceAll("<mi>x</mi>","<mi>"+variable+"</mi>");
@@ -221,5 +240,5 @@ const Formula = (() => {
       });
     }catch{return false}
   }
-  return {parse,correct,correctValue,correctExpression,body,wrap,integral,render:s=>wrap(scalarBody(s))};
+  return {parse,correct,correctValue,correctExpression,body,wrap,integral,prose,render:s=>wrap(scalarBody(s))};
 })();

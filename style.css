@@ -125,11 +125,18 @@ math{font-family:"Cambria Math","STIX Two Math",math}
 .answer{display:block;margin-bottom:7px;font-weight:550;font-size:14px}
 input[type=text]{width:100%;border:1px solid #aaaF9F;background:#fffefa;padding:13px 14px;border-radius:4px;font:16px/1.5 var(--mono);color:var(--ink)}
 .preview{min-height:55px;padding:12px 2px;overflow-x:auto;color:var(--quiet)}
-.preview math,.step math{font-size:23px}
+.preview math{font-size:23px}
 .steps{margin:20px 0 26px;border-top:1px solid var(--line)}
-.step{display:grid;grid-template-columns:27px 1fr;gap:8px;padding:15px 0;border-bottom:1px solid var(--line)}
+.step{display:grid;grid-template-columns:27px minmax(0,1fr);gap:8px;padding:15px 0;border-bottom:1px solid var(--line)}
 .step .folio{color:var(--blue);padding-top:4px}
 .step .equation{margin-top:9px;overflow-x:auto;padding:4px 0}
+.step>div{overflow-x:auto;line-height:1.85}
+.step math,.question-task math{font-size:1.1em}
+.step .equation math,.review-answer math{font-size:23px}
+.review-question .prompt{min-height:85px;margin:10px 0 20px}
+.review-question .prompt math{font-size:clamp(24px,4vw,34px)}
+.review-answer{margin-bottom:26px}
+.review-answer .equation{margin-top:8px;padding:10px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
 .resultline,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .reward{color:var(--blue)}
 .chapter-nav,.quiz-xp{display:flex;align-items:center;gap:12px;margin:14px 0}

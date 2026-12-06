@@ -22,7 +22,7 @@ const Curriculum = (() => {
   for(const k of [1,2,4,7,-3]){
     const primitive=k===1?"x":k+"x";
     add("constant/"+k,1,String(k),primitive,[
-      ["Use the constant rule. The integral of 1 is x plus a constant.",integral("1","x")],
+      ["Use the constant rule. An antiderivative of $1$ is $x$.",integral("1","x")],
       ["Multiply by the given constant and include the integration constant.",integral(String(k),primitive)]
     ]);
   }
@@ -40,7 +40,7 @@ const Curriculum = (() => {
       const denominator=m<0?(bottom===1?"":bottom)+power:String(bottom);
       const ans=(m<0?"-":"")+(denominator==="1"?numerator:"\\frac{"+numerator+"}{"+denominator+"}");
       add("power/"+n+"/"+k,(n<0 ? 2 : 1)+(k===1 ? 0 : 1),q,ans,[
-        ["Use the power rule. Add one to the exponent.",M.render(n+"+1")+" = "+M.render(String(m))],
+        ["Use the power rule. Add one to the exponent.",equation(M.body(n+"+1"),M.body(String(m)))],
         ["Divide by the new exponent, keeping the original coefficient.",M.render("\\frac{"+(k===1?"":k)+"x^{"+m+"}}{"+m+"}")],
         ["Include the constant of integration.",integral(q,ans)]
       ]);
@@ -112,16 +112,16 @@ const Curriculum = (() => {
     const square=a*a;
     const minus="sqrt("+square+"-x^2)",plus="sqrt("+square+"+x^2)",outside="sqrt(x^2-"+square+")";
     exercise("0.4","sine/"+a,4,"1/"+minus,"arcsin(x/"+a+")",[
-      ["Set x = "+a+" sin θ. On −π/2 < θ < π/2 the radical becomes "+a+" cos θ, and dx = "+a+" cos θ dθ.",""],
-      ["The cosine factors cancel, leaving the integral of 1 with respect to θ. Substitute back for θ.",M.render("arcsin(x/"+a+")")]
+      ["Set $x = "+a+" sin(θ)$. On $-pi/2 < θ < pi/2$, the radical becomes $"+a+" cos(θ)$ and $dx = "+a+" cos(θ) dθ$.",""],
+      ["The cosine factors cancel, leaving $dθ$. Integrate and substitute back for $θ$.",M.render("arcsin(x/"+a+")")]
     ]);
     exercise("0.4","tangent/"+a,5,"1/("+plus+")^3","x/("+square+"*"+plus+")",[
-      ["Set x = "+a+" tan θ with −π/2 < θ < π/2. The radical becomes "+a+" sec θ and dx = "+a+" sec² θ dθ.",""],
-      ["Cancel the secant factors. Integrating cos θ / "+square+" gives sin θ / "+square+". Use the reference triangle to recover sin θ.",M.render("x/"+plus)]
+      ["Set $x = "+a+" tan(θ)$ with $-pi/2 < θ < pi/2$. The radical becomes $"+a+" sec(θ)$ and $dx = "+a+" sec^2(θ) dθ$.",""],
+      ["Cancel the secant factors. Integrating $cos(θ)/"+square+"$ gives $sin(θ)/"+square+"$. Use the reference triangle to recover $sin(θ)$.",M.render("x/"+plus)]
     ]);
     exercise("0.4","secant/"+a,5,"1/(x^2*"+outside+")",outside+"/("+square+"x)",[
-      ["Set x = "+a+" sec θ. Choose θ with tan θ > 0 on either branch, so the radical is "+a+" tan θ and dx = "+a+" sec θ tan θ dθ.",""],
-      ["The transformed integral is cos θ / "+square+" integrated in θ. Its primitive is sin θ / "+square+", with sin θ given by the radical divided by x.",M.render(outside+"/x")]
+      ["Set $x = "+a+" sec(θ)$. Choose $θ$ with $tan(θ) > 0$ on either branch, so the radical is $"+a+" tan(θ)$ and $dx = "+a+" sec(θ) tan(θ) dθ$.",""],
+      ["Integrating $cos(θ)/"+square+"$ with respect to $θ$ gives $sin(θ)/"+square+"$. Recover $sin(θ)$ by dividing the radical by $x$.",M.render(outside+"/x")]
     ]);
     const q="1/(x^2+"+(2*a)+"x+"+(square+4)+")", shifted="1/((x+"+a+")^2+4)";
     exercise("0.5","square/"+a,5,q,"arctan((x+"+a+")/2)/2",[
@@ -133,15 +133,15 @@ const Curriculum = (() => {
       ["Integrate the reciprocal terms and combine the logarithms.",M.render("(ln|x-"+a+"|-ln|x+"+a+"|)/"+(2*a))]
     ]);
     exercise("0.5","parts/"+a,4,"x*e^("+a+"x)","x*e^("+a+"x)/"+a+"-e^("+a+"x)/"+square,[
-      ["Choose u = x and differentiate it. Integrate the exponential to obtain v.",integral("e^("+a+"x)","e^("+a+"x)/"+a)],
-      ["Use uv minus the integral of v du. The remaining exponential supplies another factor of 1/"+a+".",""]
+      ["Choose $u=x$, so $du=dx$. Integrate the exponential to obtain $v=e^("+a+"x)/"+a+"$.",""],
+      ["Subtract the integral of $v du$ from $u v$. Integrating the remaining exponential supplies another factor of $1/"+a+"$.",""]
     ]);
   }
   for(const k of [1,2,3]){
     const q=k+"/(1+cos(x))", p=scaled(k,"tan(x/2)");
     exercise("0.5","half-tangent/"+k,6,q,p,[
-      ["Set t = tan(x/2). Then cos x = (1 − t²)/(1 + t²) and dx = 2 dt/(1 + t²).",""],
-      ["The denominator becomes 2/(1 + t²). Cancelling leaves "+k+" dt, with primitive "+k+"t. Substitute back.",""]
+      ["Set $t=tan(x/2)$. Then $cos(x)=(1-t^2)/(1+t^2)$ and $dx=2 dt/(1+t^2)$.",""],
+      ["The denominator becomes $2/(1+t^2)$. Cancelling leaves $"+(k===1?"":k)+" dt$, with primitive $"+(k===1?"":k)+"t$. Substitute back.",""]
     ]);
   }
   function definite(id,rank,q,bounds,answer,steps){
@@ -150,23 +150,23 @@ const Curriculum = (() => {
     bank.push({id:"0.5/"+id,section:"0.5",rank,question:q,bounds,answer,steps});
   }
   definite("parts-definite",5,"x*e^x",["0","1"],"1",[
-    ["Use integration by parts with u = x and v = exp(x).",integral("x*e^x","(x-1)*e^x")],
+    ["Use integration by parts with $u=x$ and $v=e^x$.",integral("x*e^x","(x-1)*e^x")],
     ["Subtract the value at zero from the value at one.",equal("0*e^1-(-1)*e^0","1")]
   ]);
   for(const p of [2,3,4]){
     definite("tail/"+p,5,"1/x^"+p,["1","\\infty"],"1/"+(p-1),[
-      ["The p-test gives convergence because "+p+" > 1. First integrate up to a finite upper limit.",integral("1/x^"+p,"-1/("+ (p-1)+"x^"+(p-1)+")")],
+      ["The p-test gives convergence because $"+p+" > 1$. First integrate up to a finite upper limit.",integral("1/x^"+p,"-1/("+ (p-1)+"x^"+(p-1)+")")],
       ["At infinity the primitive tends to zero. Subtract its value at 1.",equal("0-(-1/"+(p-1)+")","1/"+(p-1))]
     ]);
   }
   definite("near-zero",5,"1/sqrt(x)",["0","1"],"2",[
-    ["The p-test near zero gives convergence because 1/2 < 1.",integral("1/sqrt(x)","2sqrt(x)")],
+    ["The p-test near zero gives convergence because $1/2 < 1$.",integral("1/sqrt(x)","2sqrt(x)")],
     ["The primitive tends to zero at the lower endpoint.",equal("2sqrt(1)-0","2")]
   ]);
   for(const [id,bounds] of [["harmonic-tail",["1","\\infty"]],["harmonic-zero",["0","1"]]]){
     definite(id,5,"1/x",bounds,"\\infty",[
       ["The exponent is 1, the divergent boundary case of the p-test. Use the logarithmic antiderivative on the positive axis.",integral("1/x","ln(x)")],
-      [id==="harmonic-tail"?"The upper logarithm grows without bound and ln(1) = 0.":"The lower logarithm tends to negative infinity. Subtracting it makes the integral grow without bound.",""]
+      [id==="harmonic-tail"?"The upper logarithm grows without bound and $ln(1)=0$.":"The lower logarithm tends to negative infinity. Subtracting it makes the integral grow without bound.",""]
     ]);
   }
   bank.push(...chapterOneQuestions());
@@ -192,7 +192,7 @@ const Curriculum = (() => {
     return first.concat(rest).slice(0,challenges[chapter].size);
   }
   function draw(section,previous,streak=0){
-    const choices=bank.filter(q=>q.section===section && q.id!==previous);
+    const choices=bank.filter(q=>q.section===section && !q.challengeOnly && q.id!==previous);
     const boost=Math.min(streak,10)/10;
     const weight=q=>1+(q.rank-1)*boost;
     const total=choices.reduce((sum,q)=>sum+weight(q),0);
