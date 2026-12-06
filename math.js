@@ -181,6 +181,18 @@ const Formula = (() => {
   }
   const wrap=s=>"<math displaystyle='true'><mrow>"+s+"</mrow></math>";
   const body=s=>markup(parse(s));
-  const integral=s=>"<mo>∫</mo>"+body(s)+"<mspace width='0.16em'/><mi mathvariant='normal'>d</mi><mi>x</mi>";
-  return {parse,correct,body,wrap,integral,render:s=>wrap(body(s))};
+  const isInfinity=s=>/^\+?\s*(?:\\infty|∞)$/.test(s.trim().replace(/^\$(.*)\$$/,"$1").trim());
+  const scalarBody=s=>isInfinity(s)?"<mo>∞</mo>":body(s);
+  function integral(s,bounds){
+    const sign=bounds?"<msubsup><mo>∫</mo>"+bounds.map(scalarBody).join("")+"</msubsup>":"<mo>∫</mo>";
+    return sign+markup(parse(s),2)+"<mspace width='0.16em'/><mi mathvariant='normal'>d</mi><mi>x</mi>";
+  }
+  function correctValue(answer,expected){
+    if(isInfinity(expected)) return isInfinity(answer);
+    try{
+      const actual=constantValue(parse(answer)), value=constantValue(parse(expected));
+      return Number.isFinite(actual) && Math.abs(actual-value)<=1e-9*Math.max(1,Math.abs(value));
+    }catch{return false}
+  }
+  return {parse,correct,correctValue,body,wrap,integral,render:s=>wrap(scalarBody(s))};
 })();

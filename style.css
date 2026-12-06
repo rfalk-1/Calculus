@@ -44,7 +44,15 @@ h1,h2,h3{font-family:var(--serif);font-weight:400}
 .dashboard-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:26px}
 .study,.tasks,.box{border:1px solid var(--line);border-radius:5px;padding:26px}
 .study{background:#eef0fb;display:flex;flex-direction:column;align-items:flex-start;gap:18px}
-.study .primary{margin-top:auto}
+.section-list{width:100%;border-top:1px solid #c7cce3}
+.section-choice{display:flex;width:100%;gap:12px;align-items:center;text-align:left;padding:13px 4px;background:none;border:0;border-bottom:1px solid #c7cce3}
+.section-choice:not(:disabled):hover{background:#e1e5fb}
+.section-choice:disabled{color:var(--quiet)}
+.section-choice strong,.section-choice small{display:block}
+.section-choice small,.section-id{font:11px/1.5 var(--mono)}
+.section-choice small{margin-top:3px}
+.section-choice .icon{margin-left:auto;width:16px}
+.tasks{align-self:start}
 .meta,.small-label{color:var(--blue);text-transform:uppercase}
 .tasks h2{font-size:28px;margin-bottom:12px}
 .task{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 0;border-top:1px solid var(--line)}

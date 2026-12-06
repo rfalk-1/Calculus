@@ -1,5 +1,11 @@
 const Curriculum = (() => {
-  const sections=[{id:"0.1",title:"Basic Integration Formulas",level:1}];
+  const sections=[
+    {id:"0.1",title:"Basic Integration Formulas",level:1,bonus:0},
+    {id:"0.2",title:"Important Trigonometric Identities",level:2,bonus:2},
+    {id:"0.3",title:"Product-to-Sum Identities",level:3,bonus:4},
+    {id:"0.4",title:"Three Standard Trigonometric Substitutions",level:4,bonus:6},
+    {id:"0.5",title:"Other Essential Formulas",level:5,bonus:8}
+  ];
   const bank=[];
   const M=Formula;
   const equation=(left,right)=>M.wrap(left+"<mo>=</mo>"+right);
@@ -61,6 +67,102 @@ const Curriculum = (() => {
       if(k!==1) steps.push(["Multiply the antiderivative by the coefficient and include the integration constant.",integral(q,ans)]);
       add(id+"/"+k,Math.min(3,rank+(k===1?0:1)),q,ans,steps);
     }
+  }
+  function exercise(section,id,rank,q,primitive,steps){
+    steps.push(["Integrate and include the constant of integration.",integral(q,primitive)]);
+    bank.push({id:section+"/"+id,section,rank,question:q,answer:primitive+"+C",steps});
+  }
+  const equal=(left,right)=>equation(M.body(left),M.body(right));
+  const angle=n=>n===1?"x":n+"x";
+  for(const n of [1,2,3]){
+    const t=angle(n),twice=angle(2*n);
+    const s="sin("+t+")",c="cos("+t+")";
+    const identities=[
+      ["pythagorean",2,s+"^2+"+c+"^2","1","x","Apply the Pythagorean identity."],
+      ["tangent",2,"1+tan("+t+")^2","sec("+t+")^2","tan("+t+")/"+n,"Replace one plus tangent squared with secant squared."],
+      ["secant",3,"tan("+t+")^2","sec("+t+")^2-1","tan("+t+")/"+n+"-x","Rewrite tangent squared as secant squared minus one."],
+      ["sine-square",3,s+"^2","(1-cos("+twice+"))/2","x/2-sin("+twice+")/"+(4*n),"Use the half-angle formula for sine squared."],
+      ["cosine-square",3,c+"^2","(1+cos("+twice+"))/2","x/2+sin("+twice+")/"+(4*n),"Use the half-angle formula for cosine squared."],
+      ["double-sine",2,s+"*"+c,"sin("+twice+")/2","-cos("+twice+")/"+(4*n),"Use the double-angle formula for sine."],
+      ["double-cosine",3,c+"^2-"+s+"^2","cos("+twice+")","sin("+twice+")/"+(2*n),"Use the double-angle formula for cosine."]
+    ];
+    for(const [id,rank,q,rewrite,p,reason] of identities){
+      exercise("0.2",id+"/"+n,rank,q,p,[[reason,equal(q,rewrite)]]);
+    }
+  }
+  for(const [a,b] of [[2,1],[3,1],[3,2],[4,1]]){
+    const u=angle(a+b),v=angle(a-b),hi=a+b,lo=a-b;
+    const pairs=[
+      ["sin-cos","sin("+angle(a)+")*cos("+angle(b)+")","(sin("+u+")+sin("+v+"))/2","-cos("+u+")/"+(2*hi)+"-cos("+v+")/"+(2*lo),3],
+      ["cos-sin","cos("+angle(a)+")*sin("+angle(b)+")","(sin("+u+")-sin("+v+"))/2","-cos("+u+")/"+(2*hi)+"+cos("+v+")/"+(2*lo),4],
+      ["cos-cos","cos("+angle(a)+")*cos("+angle(b)+")","(cos("+v+")+cos("+u+"))/2","sin("+v+")/"+(2*lo)+"+sin("+u+")/"+(2*hi),3],
+      ["sin-sin","sin("+angle(a)+")*sin("+angle(b)+")","(cos("+v+")-cos("+u+"))/2","sin("+v+")/"+(2*lo)+"-sin("+u+")/"+(2*hi),4]
+    ];
+    for(const [id,q,rewrite,p,rank] of pairs) exercise("0.3",id+"/"+a+"/"+b,rank,q,p,[
+      ["Use the product-to-sum identity with frequencies "+hi+" and "+lo+".",equal(q,rewrite)],
+      ["Integrate each term, dividing by its frequency.",integral(rewrite,p)]
+    ]);
+  }
+  for(const a of [2,3,4]){
+    const square=a*a;
+    const minus="sqrt("+square+"-x^2)",plus="sqrt("+square+"+x^2)",outside="sqrt(x^2-"+square+")";
+    exercise("0.4","sine/"+a,4,"1/"+minus,"arcsin(x/"+a+")",[
+      ["Set x = "+a+" sin θ. On −π/2 < θ < π/2 the radical becomes "+a+" cos θ, and dx = "+a+" cos θ dθ.",""],
+      ["The cosine factors cancel, leaving the integral of 1 with respect to θ. Substitute back for θ.",M.render("arcsin(x/"+a+")")]
+    ]);
+    exercise("0.4","tangent/"+a,5,"1/("+plus+")^3","x/("+square+"*"+plus+")",[
+      ["Set x = "+a+" tan θ with −π/2 < θ < π/2. The radical becomes "+a+" sec θ and dx = "+a+" sec² θ dθ.",""],
+      ["Cancel the secant factors. Integrating cos θ / "+square+" gives sin θ / "+square+". Use the reference triangle to recover sin θ.",M.render("x/"+plus)]
+    ]);
+    exercise("0.4","secant/"+a,5,"1/(x^2*"+outside+")",outside+"/("+square+"x)",[
+      ["Set x = "+a+" sec θ. Choose θ with tan θ > 0 on either branch, so the radical is "+a+" tan θ and dx = "+a+" sec θ tan θ dθ.",""],
+      ["The transformed integral is cos θ / "+square+" integrated in θ. Its primitive is sin θ / "+square+", with sin θ given by the radical divided by x.",M.render(outside+"/x")]
+    ]);
+    const q="1/(x^2+"+(2*a)+"x+"+(square+4)+")", shifted="1/((x+"+a+")^2+4)";
+    exercise("0.5","square/"+a,5,q,"arctan((x+"+a+")/2)/2",[
+      ["Complete the square in the denominator.",equal(q,shifted)],
+      ["Shift by "+a+" and apply the inverse-tangent formula with scale 2.",M.render("arctan((x+"+a+")/2)/2")]
+    ]);
+    exercise("0.5","rational/"+a,5,"1/(x^2-"+square+")","ln|(x-"+a+")/(x+"+a+")|/"+(2*a),[
+      ["Factor the denominator and separate the two simple fractions.",equal("1/(x^2-"+square+")","(1/(x-"+a+")-1/(x+"+a+"))/"+(2*a))],
+      ["Integrate the reciprocal terms and combine the logarithms.",M.render("(ln|x-"+a+"|-ln|x+"+a+"|)/"+(2*a))]
+    ]);
+    exercise("0.5","parts/"+a,4,"x*e^("+a+"x)","x*e^("+a+"x)/"+a+"-e^("+a+"x)/"+square,[
+      ["Choose u = x and differentiate it. Integrate the exponential to obtain v.",integral("e^("+a+"x)","e^("+a+"x)/"+a)],
+      ["Use uv minus the integral of v du. The remaining exponential supplies another factor of 1/"+a+".",""]
+    ]);
+  }
+  for(const k of [1,2,3]){
+    const q=k+"/(1+cos(x))", p=scaled(k,"tan(x/2)");
+    exercise("0.5","half-tangent/"+k,6,q,p,[
+      ["Set t = tan(x/2). Then cos x = (1 − t²)/(1 + t²) and dx = 2 dt/(1 + t²).",""],
+      ["The denominator becomes 2/(1 + t²). Cancelling leaves "+k+" dt, with primitive "+k+"t. Substitute back.",""]
+    ]);
+  }
+  function definite(id,rank,q,bounds,answer,steps){
+    const rhs=answer==="\\infty"?"<mo>∞</mo>":M.body(answer);
+    steps.push(["Evaluate the integral.",equation(M.integral(q,bounds),rhs)]);
+    bank.push({id:"0.5/"+id,section:"0.5",rank,question:q,bounds,answer,steps});
+  }
+  definite("parts-definite",5,"x*e^x",["0","1"],"1",[
+    ["Use integration by parts with u = x and v = exp(x).",integral("x*e^x","(x-1)*e^x")],
+    ["Subtract the value at zero from the value at one.",equal("0*e^1-(-1)*e^0","1")]
+  ]);
+  for(const p of [2,3,4]){
+    definite("tail/"+p,5,"1/x^"+p,["1","\\infty"],"1/"+(p-1),[
+      ["The p-test gives convergence because "+p+" > 1. First integrate up to a finite upper limit.",integral("1/x^"+p,"-1/("+ (p-1)+"x^"+(p-1)+")")],
+      ["At infinity the primitive tends to zero. Subtract its value at 1.",equal("0-(-1/"+(p-1)+")","1/"+(p-1))]
+    ]);
+  }
+  definite("near-zero",5,"1/sqrt(x)",["0","1"],"2",[
+    ["The p-test near zero gives convergence because 1/2 < 1.",integral("1/sqrt(x)","2sqrt(x)")],
+    ["The primitive tends to zero at the lower endpoint.",equal("2sqrt(1)-0","2")]
+  ]);
+  for(const [id,bounds] of [["harmonic-tail",["1","\\infty"]],["harmonic-zero",["0","1"]]]){
+    definite(id,5,"1/x",bounds,"\\infty",[
+      ["The exponent is 1, the divergent boundary case of the p-test. Use the logarithmic antiderivative on the positive axis.",integral("1/x","ln(x)")],
+      [id==="harmonic-tail"?"The upper logarithm grows without bound and ln(1) = 0.":"The lower logarithm tends to negative infinity. Subtracting it makes the integral grow without bound.",""]
+    ]);
   }
   function draw(section,previous,streak=0){
     const choices=bank.filter(q=>q.section===section && q.id!==previous);

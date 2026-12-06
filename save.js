@@ -1,7 +1,7 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
   const rewards={login:40,practice:60};
-  const firstLevelCost=200, levelCostGrowth=50, xpPerDifficulty=2, maxStreakBonus=10;
+  const firstLevelCost=200, levelCostGrowth=50, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
   const coinIndex=rank=>Math.max(0,rank-2);
   const dayKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
@@ -91,9 +91,11 @@ const Saves = (() => {
     s.xp+=rewards[task];
     return true;
   }
-  function begin(s,section){
+  function begin(s,sectionId){
+    const section=Curriculum.sections.find(item=>item.id===sectionId);
+    if(!section || progress(s.xp).level<section.level) throw Error("This section is locked.");
     const priorStreak=s.streak;
-    const question=Curriculum.draw(section,s.lastQuestion,priorStreak);
+    const question=Curriculum.draw(section.id,s.lastQuestion,priorStreak);
     const token=crypto.randomUUID();
     s.activeAttempt=token;
     s.lastQuestion=question.id;
@@ -113,10 +115,13 @@ const Saves = (() => {
     if(s.daily.date===dayKey(now)) s.daily.completed=true;
     const difficulty=correct ? q.rank*xpPerDifficulty : 0;
     const streak=correct ? Math.min(maxStreakBonus,s.streak-1) : 0;
-    s.xp+=difficulty+streak;
+    const sectionBonus=correct ? Curriculum.sections.find(section=>section.id===q.section).bonus : 0;
+    const penalty=correct ? 0 : Math.min(wrongCost,progress(s.xp).earned);
+    const total=difficulty+streak+sectionBonus-penalty;
+    s.xp+=total;
     const slot=coinIndex(q.rank);
     if(correct) s.inventory[slot]++;
-    return {difficulty,streak,total:difficulty+streak,coin:correct ? items[slot].name : null};
+    return {difficulty,streak,sectionBonus,total,coin:correct ? items[slot].name : null};
   }
-  return {key,dayKey,progress,rewards,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,validate,read,update,begin,abandon,finish};
+  return {key,dayKey,progress,rewards,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,abandon,finish};
 })();

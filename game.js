@@ -14,7 +14,6 @@ const icon=k=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${paths[
 const button=(id,label,cls="secondary",symbol="")=>`<button type="button" data-act="${id}" class="${cls}">${symbol?icon(symbol):""}${label}</button>`;
 const previous=(act="menu",label="Main menu")=>button(act,label,"back","back");
 const page=(content,narrow=true)=>`<div class="page${narrow?" narrow":""}">${content}</div>`;
-const section=Curriculum.sections[0];
 const dateLabel=d=>new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",year:"numeric"}).format(d);
 function updateDate(){
  const now=new Date(), time=document.getElementById("date");
@@ -32,10 +31,12 @@ function menu(){
 }
 function instructions(){
  return page(`${previous()}<h1>Instruction</h1><div class="prose">
- <section><h2>Practice</h2><p>Start opens your study desk. Chapter 0 begins at Level 1 with Basic Integration Formulas. Each practice draws one random integral. Difficulty is rated from 1 to 10. Each win makes harder questions in this section more likely, up to a streak of 10.</p></section>
+ <section><h2>Practice</h2><p>Choose any unlocked section at the study desk. The five sections of Chapter 0 open at Levels 1–5. Each practice draws one integral from your section. Each win makes harder questions more likely, up to a streak of 10.</p></section>
  <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
+ <section><h2>Definite integrals</h2><p>Enter the value of the integral. For an improper integral that diverges to positive infinity, enter <code>\\infty</code>.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, logging in earns ${Saves.rewards.login} XP and submitting your first answer earns ${Saves.rewards.practice} XP. Both rewards are added automatically.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your collection in the Backpack. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
+ <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
  <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
  <section><h2>Saves</h2><p>Progress saves automatically in this browser. Use Load to resume or import a JSON save. Choose Export save at the study desk to take your progress with you.</p></section></div>`);
 }
@@ -45,7 +46,11 @@ function taskRow(id,label){
 }
 function desk(){
  const {level,earned,required}=Saves.progress(player.xp);
- return page(`${previous()}<h1>Study desk</h1><div class="dashboard-grid"><section class="study"><span class="meta">Chapter 0 &nbsp; / &nbsp; § ${section.id}</span><h2>${section.title}</h2>${level>=section.level?button("practice","Practice","primary","play"):`<span>Unlocks at Level ${section.level}</span>`}</section>
+ const choices=Curriculum.sections.map(section=>{
+   const locked=level<section.level;
+   return `<button class="section-choice" data-act="practice-${section.id}" ${locked?"disabled":""}><span class="section-id">${section.id}</span><span><strong>${section.title}</strong><small>${locked?"Unlocks at Level "+section.level:"Practice"} · Section bonus +${section.bonus} XP</small></span>${locked?"":icon("arrow")}</button>`;
+ }).join("");
+ return page(`${previous()}<h1>Study desk</h1><div class="dashboard-grid"><section class="study"><h2>Chapter 0</h2><div class="section-list">${choices}</div></section>
  <section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section></div>
  <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("backpack","Backpack","secondary end","bag")}${button("export","Export save","link","disk")}</div>`,false);
@@ -59,14 +64,15 @@ function backpack(){
  return page(`${previous("desk","Study desk")}<h1>Backpack</h1><p class="meta">${collected} / ${Saves.items.length} collected</p><ul class="collection">${rows}</ul>`,false);
 }
 function quiz(){
- return page(`${previous("desk","Study desk")}<h1>Practice</h1><div class="meta">§ ${section.id} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div><div class="prompt">${Formula.wrap(Formula.integral(question.question))}</div>
- <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="F(x)+C" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
+ return page(`${previous("desk","Study desk")}<h1>Practice</h1><div class="meta">§ ${question.section} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div><div class="prompt">${Formula.wrap(Formula.integral(question.question,question.bounds))}</div>
+ <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${question.bounds?"Integral value":"F(x)+C"}" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
 }
 function review(){
- const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}<div class="equation">${equation}</div></div></div>`).join("");
- const {difficulty,streak,total}=result.reward;
- return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Streak ${streak}<br>+1 ${result.reward.coin}`:""}</span></div>
- <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${button("practice","Next practice","primary","arrow")}${button("desk","Study desk")}</div>`);
+ const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}${equation?`<div class="equation">${equation}</div>`:""}</div></div>`).join("");
+ const {difficulty,streak,sectionBonus,total}=result.reward;
+ const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP`).join("");
+ return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Section ${sectionBonus} + Streak ${streak}<br>+1 ${result.reward.coin}`:`${total} XP`}${daily}</span></div>
+ <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${button("practice-"+question.section,"Next practice","primary","arrow")}${button("desk","Study desk")}</div>`);
 }
 function loadView(){
  let local=null, corrupt=false;
@@ -101,7 +107,7 @@ async function activeUpdate(fn){
    if(s.id!==id) throw Error("The local save changed. Return to the main menu and resume.");
    return fn(s,now);
  });
- player=tx.s;showAwards(tx.awards);return tx.value;
+ player=tx.s;showAwards(tx.awards);return tx;
 }
 async function action(id){
  if(id==="menu" || id==="desk"){
@@ -120,9 +126,9 @@ async function action(id){
    player=tx.s;imported=null;go("desk");showAwards(tx.awards);return;
  }
  if(id==="backpack"){go("backpack");return}
- if(id==="practice"){
-   if(Saves.progress(player.xp).level<section.level)return;
-   attempt=await activeUpdate(s=>Saves.begin(s,section.id));
+ if(id.startsWith("practice-")){
+   const tx=await activeUpdate(s=>Saves.begin(s,id.slice("practice-".length)));
+   attempt=tx.value;
    question=attempt.question;go("quiz");return;
  }
  if(id==="export"){
@@ -155,9 +161,9 @@ app.addEventListener("submit",e=>{
  const answer=document.getElementById("answer").value.trim();
  if(!answer)return;
  guarded(async()=>{
-   const correct=Formula.correct(answer,question.question);
-   const reward=await activeUpdate((s,now)=>Saves.finish(s,attempt,correct,now));
-   result={correct,reward};go("review");
+   const correct=question.bounds ? Formula.correctValue(answer,question.answer) : Formula.correct(answer,question.question);
+   const tx=await activeUpdate((s,now)=>Saves.finish(s,attempt,correct,now));
+   result={correct,reward:tx.value,awards:tx.awards};go("review");
  });
 });
 file.onchange=async()=>{
