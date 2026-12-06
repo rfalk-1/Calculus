@@ -52,9 +52,9 @@ function desk(){
 }
 function backpack(){
  const collected=player.inventory.filter(count=>count>0).length;
- const rows=Saves.items.map((name,index)=>{
+ const rows=Saves.items.map(({name,quality},index)=>{
    const count=player.inventory[index];
-   return `<li class="item-slot ${count?"owned":""}"><div><small>Difficulty ${index+1}</small><strong>${name}</strong></div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
+   return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong></div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
  }).join("");
  return page(`${previous("desk","Study desk")}<h1>Backpack</h1><p class="meta">${collected} / ${Saves.items.length} collected</p><ul class="collection">${rows}</ul>`,false);
 }
@@ -65,7 +65,7 @@ function quiz(){
 function review(){
  const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}<div class="equation">${equation}</div></div></div>`).join("");
  const {difficulty,streak,total}=result.reward;
- return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Streak ${streak}<br>+1 ${Saves.items[question.rank-1]}`:""}</span></div>
+ return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Streak ${streak}<br>+1 ${result.reward.coin}`:""}</span></div>
  <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${button("practice","Next practice","primary","arrow")}${button("desk","Study desk")}</div>`);
 }
 function loadView(){

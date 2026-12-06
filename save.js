@@ -2,9 +2,8 @@ const Saves = (() => {
   const key="calculus.progress.v1";
   const rewards={login:40,practice:60};
   const firstLevelCost=200, levelCostGrowth=50, xpPerDifficulty=2, maxStreakBonus=10;
-  // The item's position is its difficulty minus one, including in exported saves.
-  const items=["Graphite Pencil","Brass Nib","Ivory Chalk","Glass Ruler","Copper Compass",
-    "Silver Divider","Jade Abacus","Amber Prism","Celestial Globe","Golden Astrolabe"];
+  const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
+  const coinIndex=rank=>Math.max(0,rank-2);
   const dayKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
   const daily=date=>({date,completed:false,login:false,practice:false});
   const threshold=n=>n*firstLevelCost+levelCostGrowth*n*(n-1)/2;
@@ -17,14 +16,14 @@ const Saves = (() => {
     return {level:completed+1,earned:xp-threshold(completed),required:firstLevelCost+completed*levelCostGrowth};
   }
   function fresh(now){
-    return {game:"Calculus",version:3,id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
+    return {game:"Calculus",version:4,id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
       inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
     const validDate=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
       Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
-    if(!s || s.game!=="Calculus" || ![1,2,3].includes(s.version) || typeof s.id!=="string" ||
+    if(!s || s.game!=="Calculus" || ![1,2,3,4].includes(s.version) || typeof s.id!=="string" ||
       !/^[a-f\d-]{36}$/i.test(s.id) || ![s.xp,s.streak,s.attempts].every(count) ||
       s.streak>s.attempts || !(s.lastQuestion===null || Curriculum.bank.some(q=>q.id===s.lastQuestion)) ||
       typeof s.lastLogin!=="string" || !Number.isFinite(Date.parse(s.lastLogin)) ||
@@ -35,12 +34,18 @@ const Saves = (() => {
     const {date,completed,login,practice}=s.daily;
     const adjustedXP=version===1 ? xp*2 : xp;
     if(!count(adjustedXP)) throw Error("Invalid XP in save.");
-    const inventory=version===3 ? s.inventory : items.map(()=>0);
-    const activeAttempt=version===3 ? s.activeAttempt : null;
-    if(!Array.isArray(inventory) || inventory.length!==items.length || !inventory.every(count) ||
+    let inventory=version>=3 ? s.inventory : items.map(()=>0);
+    const activeAttempt=version>=3 ? s.activeAttempt : null;
+    const slots=version===3 ? 10 : items.length;
+    if(!Array.isArray(inventory) || inventory.length!==slots || !inventory.every(count) ||
       !(activeAttempt===null || (typeof activeAttempt==="string" && /^[a-f\d-]{36}$/i.test(activeAttempt))))
       throw Error("Invalid collection or practice session in save.");
-    return {game,version:3,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,daily:{date,completed,login,practice}};
+    if(version===3){
+      const commonCoins=inventory[0]+inventory[1];
+      if(!count(commonCoins)) throw Error("Invalid Coin-F count in save.");
+      inventory=[commonCoins,...inventory.slice(2)];
+    }
+    return {game,version:4,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,daily:{date,completed,login,practice}};
   }
   function read(){
     const text=localStorage.getItem(key);
@@ -109,8 +114,9 @@ const Saves = (() => {
     const difficulty=correct ? q.rank*xpPerDifficulty : 0;
     const streak=correct ? Math.min(maxStreakBonus,s.streak-1) : 0;
     s.xp+=difficulty+streak;
-    if(correct) s.inventory[q.rank-1]++;
-    return {difficulty,streak,total:difficulty+streak};
+    const slot=coinIndex(q.rank);
+    if(correct) s.inventory[slot]++;
+    return {difficulty,streak,total:difficulty+streak,coin:correct ? items[slot].name : null};
   }
   return {key,dayKey,progress,rewards,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,validate,read,update,begin,abandon,finish};
 })();
