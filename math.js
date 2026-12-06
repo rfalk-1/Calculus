@@ -6,7 +6,7 @@ const Formula = (() => {
   function parse(source) {
     if (source.length > 350) throw Error("Length");
     const input = source.trim().replace(/^\$(.*)\$$/,"$1").replace(/\\(?:left|right)(?![a-z])/g,"")
-      .replace(/\\(?:cdot|times)\b|×|·/g,"*").replace(/\\(?:lvert|rvert|vert)\b/g,"|")
+      .replace(/\\(?:cdot|times)(?![a-zA-Z])|[×·⋅]/g,"*").replace(/\\(?:lvert|rvert|vert)\b/g,"|")
       .replace(/\\(?:mathrm|operatorname)\{(C|e|sin|cos|tan|cot|sec|csc|arcsin|arctan|ln|exp|abs)\}/g," $1 ")
       .replace(/\\[,;! ]|\\(?:quad|qquad)\b/g," ").replace(/−/g,"-").replace(/π/g,"\\pi");
     const tokens = [];
@@ -157,6 +157,11 @@ const Formula = (() => {
   }
   const fence=s=>"<mrow><mo>(</mo>"+s+"<mo>)</mo></mrow>";
   const prec={"+":1,"-":1,"*":2,neg:3,"^":4};
+  function productSign(right){
+    // A power starts visually with its base. A stacked fraction can read as a mixed number.
+    const leading=right[0]==="^" ? right[1][0] : right[0];
+    return ["num","/","*","neg"].includes(leading) ? "⋅" : "⁢";
+  }
   function markup(n,outer=0){
     const [k,a,b]=n;
     if(k==="num") return "<mn>"+a+"</mn>";
@@ -168,8 +173,9 @@ const Formula = (() => {
     if(k==="^") s="<msup>"+markup(a,5)+markup(b)+"</msup>";
     else if(k==="neg") s="<mrow><mo>−</mo>"+markup(a,3)+"</mrow>";
     else if(b){
-      const symbol=k==="*" ? (b[0]==="num" ? "·" : "⁢") : k==="-"?"−":"+";
-      s="<mrow>"+markup(a,prec[k])+"<mo>"+symbol+"</mo>"+markup(b,prec[k]+(k==="-"?1:0))+"</mrow>";
+      const symbol=k==="*" ? productSign(b) : k==="-"?"−":"+";
+      const right=k==="*" && b[0]==="neg" ? fence(markup(b)) : markup(b,prec[k]+(k==="-"?1:0));
+      s="<mrow>"+markup(a,prec[k])+"<mo>"+symbol+"</mo>"+right+"</mrow>";
     }else return "<mrow><mi mathvariant='normal'>"+k+"</mi><mo>⁡</mo>"+(a[0]==="abs"?markup(a):fence(markup(a)))+"</mrow>";
     return prec[k]<outer ? fence(s) : s;
   }
