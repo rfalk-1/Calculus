@@ -1,12 +1,13 @@
 "use strict";
 const app=document.getElementById("app"), file=document.getElementById("file"), notice=document.getElementById("notice");
-let screen="menu", player=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
+let screen="menu", player=null, attempt=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
 const paths={
  play:"<path d='m7 4 12 8-12 8z'/>",folder:"<path d='M3 7V5h6l2 3h9v2M3 9h18l-3 10H3z'/>",
  book:"<path d='M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v13'/>",
  arrow:"<path d='M4 12h15m-6-6 6 6-6 6'/>",back:"<path d='M20 12H5m6-6-6 6 6 6'/>",
  calendar:"<rect x='3' y='5' width='18' height='16' rx='2'/><path d='M7 3v5m10-5v5M3 11h18'/>",
  disk:"<path d='M4 3h13l3 3v15H4zm3 0v6h9V3M8 21v-8h8v8'/>",
+ bag:"<path d='M9 6V5a3 3 0 0 1 6 0v1'/><rect x='5' y='6' width='14' height='15' rx='4'/><rect x='8' y='13' width='8' height='5' rx='1'/>",
  upload:"<path d='M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5'/>"
 };
 const icon=k=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${paths[k]}</svg>`;
@@ -34,7 +35,8 @@ function instructions(){
  <section><h2>Practice</h2><p>Start opens your study desk. Chapter 0 begins at Level 1 with Basic Integration Formulas. Each practice draws one random integral. Difficulty is rated from 1 to 10. Each win makes harder questions in this section more likely, up to a streak of 10.</p></section>
  <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, logging in earns ${Saves.rewards.login} XP and submitting your first answer earns ${Saves.rewards.practice} XP. Both rewards are added automatically.</p></section>
- <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. An incorrect answer resets the streak. Every ${Saves.xpPerLevel} XP earns one level.</p></section>
+ <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your collection in the Backpack. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
+ <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
  <section><h2>Saves</h2><p>Progress saves automatically in this browser. Use Load to resume or import a JSON save. Choose Export save at the study desk to take your progress with you.</p></section></div>`);
 }
 function taskRow(id,label){
@@ -42,12 +44,19 @@ function taskRow(id,label){
  return `<div class="task"><div>${label}<small>+${Saves.rewards[id]} XP</small></div><span class="task-status ${done?"done":""}">${done?"✓ Complete":"Pending"}</span></div>`;
 }
 function desk(){
- const level=Saves.level(player.xp);
- const progress=player.xp%Saves.xpPerLevel;
+ const {level,earned,required}=Saves.progress(player.xp);
  return page(`${previous()}<h1>Study desk</h1><div class="dashboard-grid"><section class="study"><span class="meta">Chapter 0 &nbsp; / &nbsp; § ${section.id}</span><h2>${section.title}</h2>${level>=section.level?button("practice","Practice","primary","play"):`<span>Unlocks at Level ${section.level}</span>`}</section>
  <section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section></div>
- <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*progress/Saves.xpPerLevel}%"></i></span>
- <span class="stat"><small>Level XP</small><b>${progress} / ${Saves.xpPerLevel}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("export","Export save","link end","disk")}</div>`,false);
+ <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
+ <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("backpack","Backpack","secondary end","bag")}${button("export","Export save","link","disk")}</div>`,false);
+}
+function backpack(){
+ const collected=player.inventory.filter(count=>count>0).length;
+ const rows=Saves.items.map((name,index)=>{
+   const count=player.inventory[index];
+   return `<li class="item-slot ${count?"owned":""}"><div><small>Difficulty ${index+1}</small><strong>${name}</strong></div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
+ }).join("");
+ return page(`${previous("desk","Study desk")}<h1>Backpack</h1><p class="meta">${collected} / ${Saves.items.length} collected</p><ul class="collection">${rows}</ul>`,false);
 }
 function quiz(){
  return page(`${previous("desk","Study desk")}<h1>Practice</h1><div class="meta">§ ${section.id} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div><div class="prompt">${Formula.wrap(Formula.integral(question.question))}</div>
@@ -56,13 +65,13 @@ function quiz(){
 function review(){
  const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}<div class="equation">${equation}</div></div></div>`).join("");
  const {difficulty,streak,total}=result.reward;
- return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Streak ${streak}`:""}</span></div>
+ return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Streak ${streak}<br>+1 ${Saves.items[question.rank-1]}`:""}</span></div>
  <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${button("practice","Next practice","primary","arrow")}${button("desk","Study desk")}</div>`);
 }
 function loadView(){
  let local=null, corrupt=false;
  try{local=Saves.read()}catch{corrupt=true}
- const summary=s=>`Level ${Saves.level(s.xp)} · ${s.xp} XP · Last login ${dateLabel(new Date(s.lastLogin))}`;
+ const summary=s=>`Level ${Saves.progress(s.xp).level} · ${s.xp} XP · Last login ${dateLabel(new Date(s.lastLogin))}`;
  return page(`${previous()}<h1>Load</h1>
  <section class="box"><h2>Local save</h2><p>${local?summary(local):corrupt?"Local save could not be read.":"No local save yet."}</p>${local?button("start","Resume","primary","play"):""}</section>
  <section class="box"><h2>Import save</h2><p>${imported?summary(imported):message||"Choose a Calculus save file (.json)."}</p>
@@ -70,7 +79,7 @@ function loadView(){
 }
 function render(){
  observer?.disconnect();
- const views={menu,instruction:instructions,desk,quiz,review,load:loadView};
+ const views={menu,instruction:instructions,desk,backpack,quiz,review,load:loadView};
  app.innerHTML=views[screen]();
  if(screen==="menu"){
    const canvas=app.querySelector("canvas");
@@ -95,18 +104,26 @@ async function activeUpdate(fn){
  player=tx.s;showAwards(tx.awards);return tx.value;
 }
 async function action(id){
- if(id==="menu"){go("menu");return}
+ if(id==="menu" || id==="desk"){
+   if(screen==="quiz") await activeUpdate(s=>Saves.abandon(s,attempt));
+   else if(id==="desk") await activeUpdate(()=>{});
+   attempt=null;go(id);return;
+ }
  if(id==="load"){imported=null;message="";go("load");return}
  if(id==="instruction"){go(id);return}
  if(id==="choose"){file.value="";file.click();return}
  if(id==="start" || id==="restore"){
-   const tx=await Saves.update((s,now)=>{s.lastLogin=now.toISOString()},{create:id==="start",incoming:id==="restore"?imported:null});
+   const tx=await Saves.update((s,now)=>{
+     s.lastLogin=now.toISOString();
+     if(id==="restore") s.activeAttempt=null;
+   },{create:id==="start",incoming:id==="restore"?imported:null});
    player=tx.s;imported=null;go("desk");showAwards(tx.awards);return;
  }
- if(id==="desk"){await activeUpdate(()=>{});go("desk");return}
+ if(id==="backpack"){go("backpack");return}
  if(id==="practice"){
-   if(Saves.level(player.xp)<section.level)return;
-   question=Curriculum.draw(section.id,player.lastQuestion,player.streak);go("quiz");return;
+   if(Saves.progress(player.xp).level<section.level)return;
+   attempt=await activeUpdate(s=>Saves.begin(s,section.id));
+   question=attempt.question;go("quiz");return;
  }
  if(id==="export"){
    const saved=Saves.read();
@@ -139,7 +156,7 @@ app.addEventListener("submit",e=>{
  if(!answer)return;
  guarded(async()=>{
    const correct=Formula.correct(answer,question.question);
-   const reward=await activeUpdate((s,now)=>Saves.finish(s,question,correct,now));
+   const reward=await activeUpdate((s,now)=>Saves.finish(s,attempt,correct,now));
    result={correct,reward};go("review");
  });
 });
@@ -154,18 +171,20 @@ file.onchange=async()=>{
 };
 function refresh(){
  updateDate();
- if(!document.hidden && ["desk","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
+ if(!document.hidden && ["desk","backpack","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
    await activeUpdate(()=>{});if(screen==="desk")render();
  });
 }
 window.addEventListener("storage",e=>{
  if(e.key!==Saves.key && e.key!==null)return;
  if(screen==="load"){render();return}
- if(!["quiz","review","desk"].includes(screen))return;
+ if(!["quiz","review","desk","backpack"].includes(screen))return;
  try{
    const latest=Saves.read();
    if(!latest || latest.id!==player.id){go("menu");return}
-   player=latest;if(screen==="desk")render();
+   player=latest;
+   if(screen==="quiz" && latest.activeAttempt!==attempt?.token){go("desk");flash("This practice has ended.");return}
+   if(screen==="desk" || screen==="backpack")render();
  }catch{go("menu")}
 });
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
