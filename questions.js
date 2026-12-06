@@ -28,7 +28,7 @@ const Curriculum = (() => {
       const numerator=m<0?String(top):(top===1?"":top)+power;
       const denominator=m<0?(bottom===1?"":bottom)+power:String(bottom);
       const ans=(m<0?"-":"")+(denominator==="1"?numerator:"\\frac{"+numerator+"}{"+denominator+"}");
-      add("power/"+n+"/"+k,n<0?4:k===1?2:3,q,ans,[
+      add("power/"+n+"/"+k,(n<0 ? 2 : 1)+(k===1 ? 0 : 1),q,ans,[
         ["Use the power rule. Add one to the exponent.",M.render(n+"+1")+" = "+M.render(String(m))],
         ["Divide by the new exponent, keeping the original coefficient.",M.render("\\frac{"+(k===1?"":k)+"x^{"+m+"}}{"+m+"}")],
         ["Include the constant of integration.",integral(q,ans)]
@@ -36,19 +36,19 @@ const Curriculum = (() => {
     }
   }
   const rules=[
-    ["reciprocal",3,"\\frac{1}{x}","\\ln|x|","The derivative of the natural logarithm of the absolute value is the reciprocal of x."],
+    ["reciprocal",1,"\\frac{1}{x}","\\ln|x|","The derivative of the natural logarithm of the absolute value is the reciprocal of x."],
     ["natural-exp",1,"e^x","e^x","The natural exponential is its own derivative."],
-    ["sine",2,"\\sin{x}","-\\cos{x}","The derivative of negative cosine is sine."],
-    ["cosine",2,"\\cos{x}","\\sin{x}","The derivative of sine is cosine."],
-    ["secant-square",3,"\\sec^{2}{x}","\\tan{x}","The derivative of tangent is secant squared."],
-    ["cosecant-square",3,"\\csc^{2}{x}","-\\cot{x}","The derivative of cotangent is negative cosecant squared."],
-    ["secant-tangent",3,"\\sec{x}\\tan{x}","\\sec{x}","The derivative of secant is secant times tangent."],
-    ["cosecant-cotangent",4,"\\csc{x}\\cot{x}","-\\csc{x}","The derivative of cosecant is negative cosecant times cotangent."],
-    ["inverse-tangent",3,"\\frac{1}{1+x^2}","\\arctan{x}","Recognize the derivative of inverse tangent."],
-    ["inverse-sine",4,"\\frac{1}{\\sqrt{1-x^2}}","\\arcsin{x}","Recognize the derivative of inverse sine on the interval from −1 to 1."]
+    ["sine",1,"\\sin{x}","-\\cos{x}","The derivative of negative cosine is sine."],
+    ["cosine",1,"\\cos{x}","\\sin{x}","The derivative of sine is cosine."],
+    ["secant-square",2,"\\sec^{2}{x}","\\tan{x}","The derivative of tangent is secant squared."],
+    ["cosecant-square",2,"\\csc^{2}{x}","-\\cot{x}","The derivative of cotangent is negative cosecant squared."],
+    ["secant-tangent",2,"\\sec{x}\\tan{x}","\\sec{x}","The derivative of secant is secant times tangent."],
+    ["cosecant-cotangent",3,"\\csc{x}\\cot{x}","-\\csc{x}","The derivative of cosecant is negative cosecant times cotangent."],
+    ["inverse-tangent",2,"\\frac{1}{1+x^2}","\\arctan{x}","Recognize the derivative of inverse tangent."],
+    ["inverse-sine",3,"\\frac{1}{\\sqrt{1-x^2}}","\\arcsin{x}","Recognize the derivative of inverse sine on the interval from −1 to 1."]
   ];
   for(const base of [2,3,5]){
-    rules.push(["exponential-"+base,3,base+"^x","\\frac{"+base+"^x}{\\ln{"+base+"}}","Differentiating this exponential introduces the natural logarithm of its base. Divide by that factor."]);
+    rules.push(["exponential-"+base,2,base+"^x","\\frac{"+base+"^x}{\\ln{"+base+"}}","Differentiating this exponential introduces the natural logarithm of its base. Divide by that factor."]);
   }
   for(const [id,rank,f,primitive,reason] of rules){
     for(const k of [1,2,5]){
@@ -59,12 +59,20 @@ const Curriculum = (() => {
       const steps=[[reason,integral(f,primitive)]];
       if(k!==1) steps.unshift(["Take the constant factor outside the integral.",equation(M.integral(q),M.body(String(k))+M.integral(f))]);
       if(k!==1) steps.push(["Multiply the antiderivative by the coefficient and include the integration constant.",integral(q,ans)]);
-      add(id+"/"+k,rank+(k===1?0:1),q,ans,steps);
+      add(id+"/"+k,Math.min(3,rank+(k===1?0:1)),q,ans,steps);
     }
   }
-  function draw(section,previous){
+  function draw(section,previous,streak=0){
     const choices=bank.filter(q=>q.section===section && q.id!==previous);
-    return choices[Math.floor(Math.random()*choices.length)];
+    const boost=Math.min(streak,10)/10;
+    const weight=q=>1+(q.rank-1)*boost;
+    const total=choices.reduce((sum,q)=>sum+weight(q),0);
+    let ticket=Math.random()*total;
+    for(const q of choices){
+      ticket-=weight(q);
+      if(ticket<0) return q;
+    }
+    return choices.at(-1);
   }
   return {sections,bank,draw};
 })();

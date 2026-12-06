@@ -31,7 +31,7 @@ function menu(){
 }
 function instructions(){
  return page(`${previous()}<h1>Instruction</h1><div class="prose">
- <section><h2>Practice</h2><p>Start opens your study desk. Chapter 0 begins at Level 1 with Basic Integration Formulas. Each practice draws one random integral. Difficulty is rated from 1 to 10.</p></section>
+ <section><h2>Practice</h2><p>Start opens your study desk. Chapter 0 begins at Level 1 with Basic Integration Formulas. Each practice draws one random integral. Difficulty is rated from 1 to 10. Each win makes harder questions in this section more likely, up to a streak of 10.</p></section>
  <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, logging in earns ${Saves.rewards.login} XP and submitting your first answer earns ${Saves.rewards.practice} XP. Both rewards are added automatically.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. An incorrect answer resets the streak. Every ${Saves.xpPerLevel} XP earns one level.</p></section>
@@ -106,7 +106,7 @@ async function action(id){
  if(id==="desk"){await activeUpdate(()=>{});go("desk");return}
  if(id==="practice"){
    if(Saves.level(player.xp)<section.level)return;
-   question=Curriculum.draw(section.id,player.lastQuestion);go("quiz");return;
+   question=Curriculum.draw(section.id,player.lastQuestion,player.streak);go("quiz");return;
  }
  if(id==="export"){
    const saved=Saves.read();
