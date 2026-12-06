@@ -244,6 +244,11 @@ app.addEventListener("click",e=>{
  const btn=e.target.closest("[data-act]");if(btn)guarded(()=>action(btn.dataset.act));
 });
 document.getElementById("home").onclick=()=>guarded(()=>action("menu"));
+document.getElementById("open-history").onclick=()=>{
+ const history=document.getElementById("release-history");
+ history.showModal();
+ history.querySelector(".release-list").scrollTop=0;
+};
 app.addEventListener("input",e=>{
  if(e.target.id!=="answer")return;
  const preview=document.getElementById("preview");

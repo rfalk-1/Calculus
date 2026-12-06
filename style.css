@@ -15,6 +15,16 @@ svg.icon{display:block;width:19px;height:19px;flex:none;fill:none;stroke:current
 time .icon{width:15px;height:15px}
 main{flex:1;display:flex;flex-direction:column}
 footer{min-height:64px;border-top:1px solid var(--line);color:var(--quiet);font-size:10px}
+#open-history{flex:none;background:none;border:0;padding:10px 0;color:var(--blue);font:inherit;text-decoration:underline;text-underline-offset:3px}
+#release-history{width:min(550px,calc(100% - 32px));max-height:min(80vh,700px);padding:0;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px}
+#release-history[open]{display:flex;flex-direction:column}
+#release-history::backdrop{background:#20231f66}
+#release-history header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line)}
+#history-title{font-size:30px}
+.release-list{padding:0 22px;overflow:auto;overscroll-behavior:contain}
+.release-list section{padding:16px 0}
+.release-list section+section{border-top:1px solid var(--line)}
+.release-list h3{font-size:23px;margin:3px 0 6px}
 .chapterfoot{display:inline-flex;align-items:center;gap:10px}
 .chapterfoot i{width:6px;height:6px;border-radius:50%;background:var(--blue)}
 .chapter-number{font-family:Consolas,monospace;font-variant-numeric:lining-nums slashed-zero}

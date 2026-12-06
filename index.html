@@ -19,7 +19,26 @@
   <header class="mast"><button class="brand" id="home" aria-label="Calculus main menu"><span class="monogram" aria-hidden="true">∫</span>Calculus</button><time id="date"></time></header>
   <main id="app"></main>
   <dialog id="draw-reveal" aria-label="Draw result"></dialog>
-  <footer><span class="chapterfoot"><i></i>Chapter 0 <span class="slash">/</span> <span>Essential Integration Formula Sheet</span></span><span>v0.3.1</span></footer>
+  <footer><span class="chapterfoot"><i></i>Chapter 0 <span class="slash">/</span> <span>Essential Integration Formula Sheet</span></span><button id="open-history" aria-haspopup="dialog" aria-controls="release-history">Release notes · v0.4.0</button></footer>
+  <dialog id="release-history" aria-labelledby="history-title">
+    <header><h2 id="history-title">Release notes</h2><form method="dialog"><button class="secondary" autofocus>Close</button></form></header>
+    <div class="release-list" tabindex="0" role="region" aria-label="Version history">
+      <section><span class="meta">v0.4.0</span><h3>Release history</h3>
+        <p>Open Release notes from the footer to browse past updates, even in the middle of a question.</p></section>
+      <section><span class="meta">v0.3.1</span><h3>Worked solution improvements</h3>
+        <p>Review the original question and your submitted answer alongside each worked solution. Fractions, derivatives, and trigonometric substitutions now use mathematical notation throughout the explanations.</p></section>
+      <section><span class="meta">v0.3.0</span><h3>Card reveals and character portraits</h3>
+        <p>Pool draws reveal coins and character portraits with a skippable card flip. Collect a character and display their portrait at your study desk.</p></section>
+      <section><span class="meta">v0.2.0</span><h3>Coin fusion and draw pools</h3>
+        <p>Earn Coin-F from daily tasks, fuse five matching coins into one higher-quality coin, and spend coins in four draw pools for a chance to unlock a companion.</p></section>
+      <section><span class="meta">v0.1.0</span><h3>Chapter challenges and Chapter 1</h3>
+        <p>At Level 5, a perfect score in the ten-question Chapter 0 challenge unlocks Chapter 1 and its exercises on the Fundamental Theorem of Calculus.</p></section>
+      <section><span class="meta">v0.0.2</span><h3>Practice rewards and progression</h3>
+        <p>Daily tasks award XP automatically. Correct answers earn bonuses for difficulty and win streaks. Unlock five Chapter 0 sections and collect coins in your backpack.</p></section>
+      <section><span class="meta">v0.0.1</span><h3>First release</h3>
+        <p>Practice basic integrals, enter answers in LaTeX, and review worked solutions. Export and import a save to take your progress with you.</p></section>
+    </div>
+  </dialog>
   <input type="file" accept=".json,application/json" id="file" hidden>
   <div id="notice" role="status"></div>
 </body>
