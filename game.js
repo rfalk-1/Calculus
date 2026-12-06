@@ -1,0 +1,173 @@
+"use strict";
+const app=document.getElementById("app"), file=document.getElementById("file"), notice=document.getElementById("notice");
+let screen="menu", player=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
+const paths={
+ play:"<path d='m7 4 12 8-12 8z'/>",folder:"<path d='M3 7V5h6l2 3h9v2M3 9h18l-3 10H3z'/>",
+ book:"<path d='M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v13'/>",
+ arrow:"<path d='M4 12h15m-6-6 6 6-6 6'/>",back:"<path d='M20 12H5m6-6-6 6 6 6'/>",
+ calendar:"<rect x='3' y='5' width='18' height='16' rx='2'/><path d='M7 3v5m10-5v5M3 11h18'/>",
+ disk:"<path d='M4 3h13l3 3v15H4zm3 0v6h9V3M8 21v-8h8v8'/>",
+ upload:"<path d='M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5'/>"
+};
+const icon=k=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24">${paths[k]}</svg>`;
+const button=(id,label,cls="secondary",symbol="")=>`<button type="button" data-act="${id}" class="${cls}">${symbol?icon(symbol):""}${label}</button>`;
+const previous=(act="menu",label="Main menu")=>button(act,label,"back","back");
+const page=(content,narrow=true)=>`<div class="page${narrow?" narrow":""}">${content}</div>`;
+const section=Curriculum.sections[0];
+const dateLabel=d=>new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"short",year:"numeric"}).format(d);
+function updateDate(){
+ const now=new Date(), time=document.getElementById("date");
+ time.dateTime=Saves.dayKey(now);time.innerHTML=icon("calendar")+dateLabel(now);
+}
+function flash(text){
+ clearTimeout(noticeTimer);notice.textContent=text;
+ noticeTimer=setTimeout(()=>notice.textContent="",4000);
+}
+function menu(){
+ return `<section class="landing"><div class="launch"><h1>Calculus</h1><nav class="menu" aria-label="Main menu">
+ <button class="start" data-act="start">${icon("play")}Start<span class="end">${icon("arrow")}</span></button>
+ <button data-act="load">${icon("folder")}Load</button><button data-act="instruction">${icon("book")}Instruction</button>
+ </nav></div><div class="figure"><canvas aria-label="A blue wireframe graph of a surface with two peaks" role="img"></canvas></div></section>`;
+}
+function instructions(){
+ return page(`${previous()}<h1>Instruction</h1><div class="prose">
+ <section><h2>Practice</h2><p>Start opens your study desk. Chapter 0 begins at Level 1 with Basic Integration Formulas. Each practice draws one random integral. Difficulty is rated from 1 to 10.</p></section>
+ <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
+ <section><h2>Daily tasks</h2><p>Each local day, logging in earns ${Saves.rewards.login} XP and submitting your first answer earns ${Saves.rewards.practice} XP. Both rewards are added automatically.</p></section>
+ <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. An incorrect answer resets the streak. Every ${Saves.xpPerLevel} XP earns one level.</p></section>
+ <section><h2>Saves</h2><p>Progress saves automatically in this browser. Use Load to resume or import a JSON save. Choose Export save at the study desk to take your progress with you.</p></section></div>`);
+}
+function taskRow(id,label){
+ const done=player.daily[id];
+ return `<div class="task"><div>${label}<small>+${Saves.rewards[id]} XP</small></div><span class="task-status ${done?"done":""}">${done?"✓ Complete":"Pending"}</span></div>`;
+}
+function desk(){
+ const level=Saves.level(player.xp);
+ const progress=player.xp%Saves.xpPerLevel;
+ return page(`${previous()}<h1>Study desk</h1><div class="dashboard-grid"><section class="study"><span class="meta">Chapter 0 &nbsp; / &nbsp; § ${section.id}</span><h2>${section.title}</h2>${level>=section.level?button("practice","Practice","primary","play"):`<span>Unlocks at Level ${section.level}</span>`}</section>
+ <section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section></div>
+ <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*progress/Saves.xpPerLevel}%"></i></span>
+ <span class="stat"><small>Level XP</small><b>${progress} / ${Saves.xpPerLevel}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("export","Export save","link end","disk")}</div>`,false);
+}
+function quiz(){
+ return page(`${previous("desk","Study desk")}<h1>Practice</h1><div class="meta">§ ${section.id} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div><div class="prompt">${Formula.wrap(Formula.integral(question.question))}</div>
+ <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="F(x)+C" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
+}
+function review(){
+ const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${label}<div class="equation">${equation}</div></div></div>`).join("");
+ const {difficulty,streak,total}=result.reward;
+ return page(`${previous("desk","Study desk")}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${result.correct?`+${total} XP · Difficulty ${difficulty} + Streak ${streak}`:""}</span></div>
+ <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${button("practice","Next practice","primary","arrow")}${button("desk","Study desk")}</div>`);
+}
+function loadView(){
+ let local=null, corrupt=false;
+ try{local=Saves.read()}catch{corrupt=true}
+ const summary=s=>`Level ${Saves.level(s.xp)} · ${s.xp} XP · Last login ${dateLabel(new Date(s.lastLogin))}`;
+ return page(`${previous()}<h1>Load</h1>
+ <section class="box"><h2>Local save</h2><p>${local?summary(local):corrupt?"Local save could not be read.":"No local save yet."}</p>${local?button("start","Resume","primary","play"):""}</section>
+ <section class="box"><h2>Import save</h2><p>${imported?summary(imported):message||"Choose a Calculus save file (.json)."}</p>
+ ${imported?`<p>${local || corrupt?"Replace the local save with this file?":"Use this save on this device?"}</p><div class="actions">${button("restore","Import and play","primary")}${button("load","Cancel")}</div>`:button("choose","Choose file","secondary","upload")}</section>`);
+}
+function render(){
+ observer?.disconnect();
+ const views={menu,instruction:instructions,desk,quiz,review,load:loadView};
+ app.innerHTML=views[screen]();
+ if(screen==="menu"){
+   const canvas=app.querySelector("canvas");
+   observer=new ResizeObserver(()=>drawSurface(canvas));observer.observe(canvas);drawSurface(canvas);
+ }
+}
+function go(to){
+ screen=to;render();window.scrollTo(0,0);
+ const heading=app.querySelector("h1");
+ if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
+}
+function showAwards(awards){
+ const labels={login:"Daily login",practice:"Daily practice"};
+ if(awards.length) flash(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP`).join(" · "));
+}
+async function activeUpdate(fn){
+ const id=player.id;
+ const tx=await Saves.update((s,now)=>{
+   if(s.id!==id) throw Error("The local save changed. Return to the main menu and resume.");
+   return fn(s,now);
+ });
+ player=tx.s;showAwards(tx.awards);return tx.value;
+}
+async function action(id){
+ if(id==="menu"){go("menu");return}
+ if(id==="load"){imported=null;message="";go("load");return}
+ if(id==="instruction"){go(id);return}
+ if(id==="choose"){file.value="";file.click();return}
+ if(id==="start" || id==="restore"){
+   const tx=await Saves.update((s,now)=>{s.lastLogin=now.toISOString()},{create:id==="start",incoming:id==="restore"?imported:null});
+   player=tx.s;imported=null;go("desk");showAwards(tx.awards);return;
+ }
+ if(id==="desk"){await activeUpdate(()=>{});go("desk");return}
+ if(id==="practice"){
+   if(Saves.level(player.xp)<section.level)return;
+   question=Curriculum.draw(section.id,player.lastQuestion);go("quiz");return;
+ }
+ if(id==="export"){
+   const saved=Saves.read();
+   if(!saved)throw Error("No local save found.");
+   const blob=new Blob([JSON.stringify(saved,null,2)],{type:"application/json"});
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download=`Calculus-${Saves.dayKey(new Date())}.json`;link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+}
+async function guarded(fn){
+ if(busy)return;
+ busy=true;
+ try{await fn()}catch(err){flash(err.name==="QuotaExceededError" || err.name==="SecurityError"?"Browser storage is unavailable.":err instanceof SyntaxError?"Local save could not be read. Use Load to import a save.":err.message)}
+ finally{busy=false}
+}
+app.addEventListener("click",e=>{
+ const btn=e.target.closest("[data-act]");if(btn)guarded(()=>action(btn.dataset.act));
+});
+document.getElementById("home").onclick=()=>guarded(()=>action("menu"));
+app.addEventListener("input",e=>{
+ if(e.target.id!=="answer")return;
+ const preview=document.getElementById("preview");
+ try{preview.innerHTML=Formula.render(e.target.value)}catch{preview.textContent=""}
+});
+app.addEventListener("submit",e=>{
+ e.preventDefault();
+ if(screen!=="quiz")return;
+ const answer=document.getElementById("answer").value.trim();
+ if(!answer)return;
+ guarded(async()=>{
+   const correct=Formula.correct(answer,question.question);
+   const reward=await activeUpdate((s,now)=>Saves.finish(s,question,correct,now));
+   result={correct,reward};go("review");
+ });
+});
+file.onchange=async()=>{
+ const selected=file.files[0];
+ if(!selected)return;
+ try{
+   if(selected.size>65536) throw Error();
+   imported=Saves.validate(JSON.parse(await selected.text()));message="";
+ }catch{imported=null;message="Invalid or unsupported Calculus save. Choose another file."}
+ if(screen==="load")render();
+};
+function refresh(){
+ updateDate();
+ if(!document.hidden && ["desk","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
+   await activeUpdate(()=>{});if(screen==="desk")render();
+ });
+}
+window.addEventListener("storage",e=>{
+ if(e.key!==Saves.key && e.key!==null)return;
+ if(screen==="load"){render();return}
+ if(!["quiz","review","desk"].includes(screen))return;
+ try{
+   const latest=Saves.read();
+   if(!latest || latest.id!==player.id){go("menu");return}
+   player=latest;if(screen==="desk")render();
+ }catch{go("menu")}
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+setInterval(refresh,1000*10);
+updateDate();render();

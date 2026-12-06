@@ -1,0 +1,180 @@
+/* A restricted LaTeX grammar shared by typesetting and answer checking. */
+const Formula = (() => {
+  const names = new Set("sin cos tan cot sec csc asin acos atan arcsin arccos arctan ln log exp abs sqrt frac dfrac tfrac pi e x C".split(" "));
+  const aliases = {asin:"arcsin", acos:"arccos", atan:"arctan", log:"ln", dfrac:"frac", tfrac:"frac"};
+  const inverse = {sin:"arcsin", cos:"arccos", tan:"arctan"};
+  function parse(source) {
+    if (source.length > 350) throw Error("Length");
+    const input = source.trim().replace(/^\$(.*)\$$/,"$1").replace(/\\(?:left|right)(?![a-z])/g,"")
+      .replace(/\\(?:cdot|times)\b|×|·/g,"*").replace(/\\(?:lvert|rvert|vert)\b/g,"|")
+      .replace(/\\(?:mathrm|operatorname)\{(C|e|sin|cos|tan|cot|sec|csc|arcsin|arctan|ln|exp|abs)\}/g," $1 ")
+      .replace(/\\[,;! ]|\\(?:quad|qquad)\b/g," ").replace(/−/g,"-").replace(/π/g,"\\pi");
+    const tokens = [];
+    const lex = /\s+|\\[a-zA-Z]+|[a-zA-Z]+|\d+(?:\.\d*)?|\.\d+|[-+*/^(){}|]/gy;
+    for (let i=0; i<input.length;) {
+      lex.lastIndex=i;
+      const match=lex.exec(input);
+      if (!match) throw Error("Token");
+      let s=match[0].replace(/^\\/,"");
+      if (/^[a-z]+$/i.test(s) && !names.has(s)) {
+        // Juxtaposed single-letter variables, e.g. Cx.
+        if (/^[xeC]+$/.test(s)) tokens.push(...s);
+        else throw Error("Name");
+      } else if (s.trim()) tokens.push(aliases[s] || s);
+      i=lex.lastIndex;
+    }
+    let i=0;
+    const op=(type,...args)=>[type,...args];
+    const peek=()=>tokens[i];
+    const eat=(s)=>{if(peek()===s){i++;return true}return false};
+    function group(close, stopBar) {
+      const v=sum(stopBar);
+      if (!eat(close)) throw Error("Group");
+      return v;
+    }
+    function arg() {
+      if(eat("{")) return group("}",false);
+      if(eat("(")) return group(")",false);
+      // TeX consumes one character for an unbraced fraction argument.
+      if(/^\d{2,}$/.test(peek() || "")) {
+        const n=peek(); tokens[i]=n.slice(1); return op("num",Number(n[0]));
+      }
+      return atom(false);
+    }
+    function atom(stopBar) {
+      if(eat("{")) return group("}",false);
+      if(eat("(")) return group(")",false);
+      if(eat("|")) return op("abs",group("|",true));
+      const t=tokens[i++];
+      if(t==="x" || t==="C" || t==="pi" || t==="e") return op(t);
+      if(t && /^(?:\d|\.)/.test(t)) return op("num",Number(t));
+      if(t==="frac") return op("/",arg(),arg());
+      if(t==="sqrt") return op("sqrt",arg());
+      if(!names.has(t)) throw Error("Term");
+      const exponent=eat("^") ? (peek()==="{" ? arg() : signedExponent()) : null;
+      let value;
+      if(peek()==="(" || peek()==="{") value=arg();
+      else if(peek()==="|") value=atom(stopBar);
+      else value=power(stopBar);
+      if(exponent && inverse[t] && constantValue(exponent)===-1) return op(inverse[t],value);
+      return exponent ? op("^",op(t,value),exponent) : op(t,value);
+    }
+    function signedExponent(){
+      if(eat("-")) return op("neg",arg());
+      eat("+"); return arg();
+    }
+    function power(stopBar){
+      const a=atom(stopBar);
+      return eat("^") ? op("^",a,unary(stopBar)) : a;
+    }
+    function unary(stopBar){
+      if(eat("-")) return op("neg",unary(stopBar));
+      if(eat("+")) return unary(stopBar);
+      return power(stopBar);
+    }
+    function product(stopBar){
+      let a=unary(stopBar);
+      while(peek() && !["+", "-", ")", "}"].includes(peek()) && !(stopBar && peek()==="|")){
+        const operation=eat("/") ? "/" : (eat("*"),"*");
+        a=op(operation,a,unary(stopBar));
+      }
+      return a;
+    }
+    function sum(stopBar){
+      let a=product(stopBar);
+      while(peek()==="+" || peek()==="-") a=op(tokens[i++],a,product(stopBar));
+      return a;
+    }
+    const tree=sum(false);
+    if(i!==tokens.length) throw Error("Trailing input");
+    return tree;
+  }
+  // Forward-mode differentiation computes value and slope in one pass.
+  function dual(n,x,c=0){
+    const [k,a,b]=n;
+    if(k==="num") return [a,0];
+    if(k==="x") return [x,1];
+    if(k==="C") return [c,0];
+    if(k==="pi") return [Math.PI,0];
+    if(k==="e") return [Math.E,0];
+    const [u,du]=dual(a,x,c);
+    if(b){
+      const [v,dv]=dual(b,x,c);
+      if(k==="+") return [u+v,du+dv];
+      if(k==="-") return [u-v,du-dv];
+      if(k==="*") return [u*v,du*v+u*dv];
+      if(k==="/") return [u/v,(du*v-u*dv)/(v*v)];
+      const y=u**v;
+      return [y,dv===0 ? (v===0 ? 0 : v*u**(v-1)*du) : y*(dv*Math.log(u)+v*du/u)];
+    }
+    const trig=Math;
+    switch(k){
+      case "neg": return [-u,-du];
+      case "abs": return [Math.abs(u),Math.sign(u)*du];
+      case "sqrt": return [Math.sqrt(u),du/(2*Math.sqrt(u))];
+      case "ln": return [Math.log(u),du/u];
+      case "exp": return [Math.exp(u),Math.exp(u)*du];
+      case "sin": return [trig.sin(u),trig.cos(u)*du];
+      case "cos": return [trig.cos(u),-trig.sin(u)*du];
+      case "tan": return [trig.tan(u),du/trig.cos(u)**2];
+      case "cot": return [1/trig.tan(u),-du/trig.sin(u)**2];
+      case "sec": return [1/trig.cos(u),du*trig.tan(u)/trig.cos(u)];
+      case "csc": return [1/trig.sin(u),-du/(trig.tan(u)*trig.sin(u))];
+      case "arctan": return [trig.atan(u),du/(1+u*u)];
+      case "arcsin": return [trig.asin(u),du/Math.sqrt(1-u*u)];
+      case "arccos": return [trig.acos(u),-du/Math.sqrt(1-u*u)];
+    }
+    throw Error("Function");
+  }
+  function contains(n,k){return n[0]===k || n.slice(1).some(v=>Array.isArray(v) && contains(v,k))}
+  function constantValue(n){return contains(n,"x") || contains(n,"C") ? NaN : dual(n,0)[0]}
+  // C may be added, subtracted, or scaled by a nonzero numeric constant.
+  function cCoefficient(n){
+    if(!contains(n,"C")) return 0;
+    const [k,a,b]=n;
+    if(k==="C") return 1;
+    if(k==="neg") return -cCoefficient(a);
+    if(k==="+") return cCoefficient(a)+cCoefficient(b);
+    if(k==="-") return cCoefficient(a)-cCoefficient(b);
+    if(k==="/") return cCoefficient(a)/constantValue(b);
+    if(k==="*") return contains(a,"C") ? cCoefficient(a)*constantValue(b) : constantValue(a)*cCoefficient(b);
+    return NaN;
+  }
+  function correct(answer,integrand){
+    try{
+      const tree=parse(answer), reference=parse(integrand), c=cCoefficient(tree);
+      if(!Number.isFinite(c) || c===0) return false;
+      // Probe both signs and multiple trig branches; skip outside the question's domain.
+      const probes=[-6.43,-4.78,-3.11,-2.37,-1.34,-.97,-.69,-.33,-.079,0,.081,.31,.67,.96,1.31,2.45,3.18,4.65,6.31];
+      for(let i=0;i<10;i++) probes.push((Math.random()-.5)*(i%2 ? 2 : 12));
+      return probes.every(x=>{
+        const expected=dual(reference,x)[0];
+        if(!Number.isFinite(expected) || Math.abs(expected)>1e10) return true;
+        const [value,slope]=dual(tree,x);
+        return Number.isFinite(value) && Number.isFinite(slope) && Math.abs(slope-expected)<=1e-9*Math.max(1,Math.abs(expected));
+      });
+    }catch{return false}
+  }
+  const fence=s=>"<mrow><mo>(</mo>"+s+"<mo>)</mo></mrow>";
+  const prec={"+":1,"-":1,"*":2,neg:3,"^":4};
+  function markup(n,outer=0){
+    const [k,a,b]=n;
+    if(k==="num") return "<mn>"+a+"</mn>";
+    if(["x","e","C","pi"].includes(k)) return "<mi>"+(k==="pi"?"π":k)+"</mi>";
+    let s;
+    if(k==="/") return "<mfrac>"+markup(a)+markup(b)+"</mfrac>";
+    if(k==="sqrt") return "<msqrt>"+markup(a)+"</msqrt>";
+    if(k==="abs") return "<mrow><mo>|</mo>"+markup(a)+"<mo>|</mo></mrow>";
+    if(k==="^") s="<msup>"+markup(a,5)+markup(b)+"</msup>";
+    else if(k==="neg") s="<mrow><mo>−</mo>"+markup(a,3)+"</mrow>";
+    else if(b){
+      const symbol=k==="*" ? (b[0]==="num" ? "·" : "⁢") : k==="-"?"−":"+";
+      s="<mrow>"+markup(a,prec[k])+"<mo>"+symbol+"</mo>"+markup(b,prec[k]+(k==="-"?1:0))+"</mrow>";
+    }else return "<mrow><mi mathvariant='normal'>"+k+"</mi><mo>⁡</mo>"+(a[0]==="abs"?markup(a):fence(markup(a)))+"</mrow>";
+    return prec[k]<outer ? fence(s) : s;
+  }
+  const wrap=s=>"<math displaystyle='true'><mrow>"+s+"</mrow></math>";
+  const body=s=>markup(parse(s));
+  const integral=s=>"<mo>∫</mo>"+body(s)+"<mspace width='0.16em'/><mi mathvariant='normal'>d</mi><mi>x</mi>";
+  return {parse,correct,body,wrap,integral,render:s=>wrap(body(s))};
+})();
