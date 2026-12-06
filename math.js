@@ -157,6 +157,12 @@ const Formula = (() => {
   }
   const fence=s=>"<mrow><mo>(</mo>"+s+"<mo>)</mo></mrow>";
   const prec={"+":1,"-":1,"*":2,neg:3,"^":4};
+  const trigFunctions=new Set(["sin","cos","tan","cot","sec","csc"]);
+  function functionMarkup(name,arg,exponent){
+    let label="<mi mathvariant='normal'>"+name+"</mi>";
+    if(exponent) label="<msup>"+label+markup(exponent)+"</msup>";
+    return "<mrow>"+label+"<mo>⁡</mo>"+(arg[0]==="abs"?markup(arg):fence(markup(arg)))+"</mrow>";
+  }
   function productSign(right){
     // A power starts visually with its base. A stacked fraction can read as a mixed number.
     const leading=right[0]==="^" ? right[1][0] : right[0];
@@ -170,13 +176,21 @@ const Formula = (() => {
     if(k==="/") return "<mfrac>"+markup(a)+markup(b)+"</mfrac>";
     if(k==="sqrt") return "<msqrt>"+markup(a)+"</msqrt>";
     if(k==="abs") return "<mrow><mo>|</mo>"+markup(a)+"<mo>|</mo></mrow>";
-    if(k==="^") s="<msup>"+markup(a,5)+markup(b)+"</msup>";
+    if(k==="^"){
+      // Reserve function-name superscripts for positive integer powers; tan⁻¹ denotes arctan.
+      if(trigFunctions.has(a[0]) && b[0]==="num" && Number.isInteger(b[1]) && b[1]>0)
+        s=functionMarkup(a[0],a[1],b);
+      else {
+        const base=trigFunctions.has(a[0]) ? fence(markup(a)) : markup(a,5);
+        s="<msup>"+base+markup(b)+"</msup>";
+      }
+    }
     else if(k==="neg") s="<mrow><mo>−</mo>"+markup(a,3)+"</mrow>";
     else if(b){
       const symbol=k==="*" ? productSign(b) : k==="-"?"−":"+";
       const right=k==="*" && b[0]==="neg" ? fence(markup(b)) : markup(b,prec[k]+(k==="-"?1:0));
       s="<mrow>"+markup(a,prec[k])+"<mo>"+symbol+"</mo>"+right+"</mrow>";
-    }else return "<mrow><mi mathvariant='normal'>"+k+"</mi><mo>⁡</mo>"+(a[0]==="abs"?markup(a):fence(markup(a)))+"</mrow>";
+    }else return functionMarkup(k,a);
     return prec[k]<outer ? fence(s) : s;
   }
   const wrap=s=>"<math displaystyle='true'><mrow>"+s+"</mrow></math>";

@@ -65,6 +65,7 @@ const Saves = (() => {
       try{ current=read() }catch(e){ if(!incoming) throw e }
       let s=incoming ? validate(incoming) : current || (create && fresh(now));
       if(!s) throw Error("No local save found.");
+      const previousLevel=progress(s.xp).level;
       // Restoring an older export of the current profile keeps its latest daily claims.
       if(incoming && current?.id===s.id && current.daily.date>=s.daily.date){
         if(current.daily.date>s.daily.date) s.daily=daily(current.daily.date);
@@ -81,7 +82,7 @@ const Saves = (() => {
         if(s.daily.completed && awardDaily(s,"practice")) awards.push("practice");
       }
       localStorage.setItem(key,JSON.stringify(validate(s)));
-      return {s,value,awards};
+      return {s,value,awards,previousLevel};
     };
     return navigator.locks ? navigator.locks.request(key,transact) : Promise.resolve().then(transact);
   }

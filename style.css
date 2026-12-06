@@ -17,6 +17,7 @@ main{flex:1;display:flex;flex-direction:column}
 footer{min-height:64px;border-top:1px solid var(--line);color:var(--quiet);font-size:10px}
 .chapterfoot{display:inline-flex;align-items:center;gap:10px}
 .chapterfoot i{width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.chapter-number{font-family:Consolas,monospace;font-variant-numeric:lining-nums slashed-zero}
 .slash{color:#94988c}
 .landing{flex:1;display:grid;grid-template-columns:minmax(250px,.8fr) minmax(0,1.25fr);align-items:center;min-height:510px;position:relative}
 .launch{z-index:1;padding:32px 0 50px clamp(0px,2vw,36px)}
@@ -96,7 +97,7 @@ input[type=text]{width:100%;border:1px solid #aaaF9F;background:#fffefa;padding:
 code{font:14px var(--mono);overflow-wrap:anywhere}
 .box{margin:12px 0 18px}
 .box p{margin:8px 0 14px}
-#notice:not(:empty){position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 18px;border-radius:4px;background:var(--ink);color:white;font-size:14px;box-shadow:0 4px 18px #0002;z-index:3}
+#notice:not(:empty){position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);white-space:pre-line;padding:10px 18px;border-radius:4px;background:var(--ink);color:white;font-size:14px;box-shadow:0 4px 18px #0002;z-index:3}
 @media(min-width:1500px){.menu{width:320px}}
 @media(max-width:760px){.mast{height:65px}.landing{min-height:0;grid-template-columns:.92fr 1fr}.launch h1{font-size:clamp(62px,10.8vw,83px)}.launch{padding-left:0}.figure{width:109%;justify-self:end}.dashboard-grid{grid-template-columns:1fr}.profile{gap:14px;flex-wrap:wrap}}
 @media(max-width:580px){.landing{display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:19px 0 25px}.figure{order:-1;width:min(100%,340px);aspect-ratio:1.6;margin:auto auto 4px}.launch{padding:0;width:100%;margin:0 auto auto}.launch h1{font-size:75px;margin:2px 0 21px}.menu{width:100%}.menu button{height:46px}.mast{height:59px}footer{font-size:9px;min-height:47px}.chapterfoot{gap:5px}.profile .meter{min-width:28px}.study,.tasks,.box{padding:19px}.page h1{margin:15px 0 21px}}

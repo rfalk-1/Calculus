@@ -19,9 +19,9 @@ function updateDate(){
  const now=new Date(), time=document.getElementById("date");
  time.dateTime=Saves.dayKey(now);time.innerHTML=icon("calendar")+dateLabel(now);
 }
-function flash(text){
+function flash(text,duration=4000){
  clearTimeout(noticeTimer);notice.textContent=text;
- noticeTimer=setTimeout(()=>notice.textContent="",4000);
+ noticeTimer=setTimeout(()=>notice.textContent="",duration);
 }
 function menu(){
  return `<section class="landing"><div class="launch"><h1>Calculus</h1><nav class="menu" aria-label="Main menu">
@@ -50,7 +50,7 @@ function desk(){
    const locked=level<section.level;
    return `<button class="section-choice" data-act="practice-${section.id}" ${locked?"disabled":""}><span class="section-id">${section.id}</span><span><strong>${section.title}</strong><small>${locked?"Unlocks at Level "+section.level:"Practice"} · Section bonus +${section.bonus} XP</small></span>${locked?"":icon("arrow")}</button>`;
  }).join("");
- return page(`${previous()}<h1>Study desk</h1><div class="dashboard-grid"><section class="study"><h2>Chapter 0</h2><div class="section-list">${choices}</div></section>
+ return page(`${previous()}<h1>Study desk</h1><div class="dashboard-grid"><section class="study"><h2>Chapter <span class="chapter-number">0</span></h2><div class="section-list">${choices}</div></section>
  <section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section></div>
  <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("backpack","Backpack","secondary end","bag")}${button("export","Export save","link","disk")}</div>`,false);
@@ -97,9 +97,18 @@ function go(to){
  const heading=app.querySelector("h1");
  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
 }
-function showAwards(awards){
+function showAwards({s,awards,previousLevel}){
  const labels={login:"Daily login",practice:"Daily practice"};
- if(awards.length) flash(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP`).join(" · "));
+ const level=Saves.progress(s.xp).level;
+ const lines=[];
+ if(level>previousLevel){
+   lines.push(`Level up! Level ${level}`);
+   for(const section of Curriculum.sections){
+     if(previousLevel<section.level && section.level<=level) lines.push(`Unlocked: § ${section.id} ${section.title}`);
+   }
+ }
+ if(awards.length) lines.push(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP`).join(" · "));
+ if(lines.length) flash(lines.join("\n"),level>previousLevel?9000:4000);
 }
 async function activeUpdate(fn){
  const id=player.id;
@@ -107,7 +116,7 @@ async function activeUpdate(fn){
    if(s.id!==id) throw Error("The local save changed. Return to the main menu and resume.");
    return fn(s,now);
  });
- player=tx.s;showAwards(tx.awards);return tx;
+ player=tx.s;showAwards(tx);return tx;
 }
 async function action(id){
  if(id==="menu" || id==="desk"){
@@ -123,7 +132,7 @@ async function action(id){
      s.lastLogin=now.toISOString();
      if(id==="restore") s.activeAttempt=null;
    },{create:id==="start",incoming:id==="restore"?imported:null});
-   player=tx.s;imported=null;go("desk");showAwards(tx.awards);return;
+   player=tx.s;imported=null;go("desk");showAwards(tx);return;
  }
  if(id==="backpack"){go("backpack");return}
  if(id.startsWith("practice-")){
