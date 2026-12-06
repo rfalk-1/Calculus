@@ -90,6 +90,13 @@ input[type=text]{width:100%;border:1px solid #aaaF9F;background:#fffefa;padding:
 .step .equation{margin-top:9px;overflow-x:auto;padding:4px 0}
 .resultline,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .reward{color:var(--blue)}
+.chapter-nav,.quiz-xp{display:flex;align-items:center;gap:12px;margin:14px 0}
+.chapter-nav button[aria-pressed=true]{background:var(--blue);color:white}
+.chapter-nav button:disabled{opacity:.55}
+.quiz-xp{font:12px var(--mono);color:var(--quiet);justify-content:flex-end}
+.quiz-xp progress{accent-color:var(--blue);width:min(26vw,150px);height:7px}
+.question-task,.run-score{margin:14px 0 8px}
+.run-score{color:var(--blue)}
 .prose{border-top:1px solid var(--line)}
 .prose section{padding:16px 0;border-bottom:1px solid var(--line)}
 .prose h2{font:600 16px var(--sans);margin-bottom:6px;letter-spacing:0}

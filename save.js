@@ -16,14 +16,14 @@ const Saves = (() => {
     return {level:completed+1,earned:xp-threshold(completed),required:firstLevelCost+completed*levelCostGrowth};
   }
   function fresh(now){
-    return {game:"Calculus",version:4,id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
+    return {game:"Calculus",version:5,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
       inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
     const validDate=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
       Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
-    if(!s || s.game!=="Calculus" || ![1,2,3,4].includes(s.version) || typeof s.id!=="string" ||
+    if(!s || s.game!=="Calculus" || ![1,2,3,4,5].includes(s.version) || typeof s.id!=="string" ||
       !/^[a-f\d-]{36}$/i.test(s.id) || ![s.xp,s.streak,s.attempts].every(count) ||
       s.streak>s.attempts || !(s.lastQuestion===null || Curriculum.bank.some(q=>q.id===s.lastQuestion)) ||
       typeof s.lastLogin!=="string" || !Number.isFinite(Date.parse(s.lastLogin)) ||
@@ -45,7 +45,20 @@ const Saves = (() => {
       if(!count(commonCoins)) throw Error("Invalid Coin-F count in save.");
       inventory=[commonCoins,...inventory.slice(2)];
     }
-    return {game,version:4,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,daily:{date,completed,login,practice}};
+    const cleared=version<5?[false,false]:s.cleared, runs=version<5?[null,null]:s.runs;
+    if(!Array.isArray(cleared) || cleared.length!==2 || !cleared.every(v=>typeof v==="boolean") ||
+       !Array.isArray(runs) || runs.length!==2 || (cleared[1] && !cleared[0])) throw Error("Invalid chapter progress.");
+    for(const [ch,run] of runs.entries()){
+      if(run===null) continue;
+      const {size,level}=Curriculum.challenges[ch];
+      const pool=new Set(Curriculum.challengePool(ch).map(q=>q.id));
+      if(!run || (ch===1 && !cleared[0]) || progress(adjustedXP).level<level ||
+         !Array.isArray(run.ids) || run.ids.length!==size || new Set(run.ids).size!==size ||
+         !run.ids.every(id=>pool.has(id)) || !count(run.index) || run.index>=size ||
+         !count(run.score) || run.score>run.index) throw Error("Invalid chapter challenge.");
+    }
+    return {game,version:5,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+      cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
     const text=localStorage.getItem(key);
@@ -94,7 +107,7 @@ const Saves = (() => {
   }
   function begin(s,sectionId){
     const section=Curriculum.sections.find(item=>item.id===sectionId);
-    if(!section || progress(s.xp).level<section.level) throw Error("This section is locked.");
+    if(!section || progress(s.xp).level<section.level || (sectionId.startsWith("1.") && !s.cleared[0])) throw Error("This section is locked.");
     const priorStreak=s.streak;
     const question=Curriculum.draw(section.id,s.lastQuestion,priorStreak);
     const token=crypto.randomUUID();
@@ -107,11 +120,34 @@ const Saves = (() => {
   function abandon(s,attempt){
     if(s.activeAttempt===attempt.token) s.activeAttempt=null;
   }
+  function beginChallenge(s,chapter){
+    const config=Curriculum.challenges[chapter];
+    if(!config || progress(s.xp).level<config.level || (chapter===1 && !s.cleared[0])) throw Error("This challenge is locked.");
+    const run=s.runs[chapter] ||= {ids:Curriculum.challengeDeck(chapter),index:0,score:0};
+    const question=Curriculum.bank.find(q=>q.id===run.ids[run.index]);
+    const token=crypto.randomUUID();
+    s.activeAttempt=token;
+    return {question,token,chapter,number:run.index+1};
+  }
+  function finishChallenge(s,attempt,correct){
+    const {chapter,question}=attempt, run=s.runs[chapter], config=Curriculum.challenges[chapter];
+    if(!run || run.ids[run.index]!==question.id) throw Error("This challenge question has ended.");
+    run.index++;
+    const slot=coinIndex(question.rank);
+    if(correct){run.score++;s.inventory[slot]++}
+    const done=run.index===config.size, perfect=done && run.score===config.size;
+    const total=perfect?config.bonus:0;
+    const firstClear=perfect && !s.cleared[chapter];
+    if(perfect){s.cleared[chapter]=true;s.xp+=total}
+    if(done) s.runs[chapter]=null;
+    return {chapter,done,score:run.score,perfect,firstClear,total,coin:correct?items[slot].name:null};
+  }
   function finish(s,attempt,correct,now){
     if(s.activeAttempt!==attempt.token) throw Error("This practice has ended. Return to the study desk.");
     const q=attempt.question;
     s.activeAttempt=null;
     s.attempts++;
+    if(attempt.chapter!==undefined) return finishChallenge(s,attempt,correct);
     s.streak=correct?attempt.priorStreak+1:0;
     if(s.daily.date===dayKey(now)) s.daily.completed=true;
     const difficulty=correct ? q.rank*xpPerDifficulty : 0;
@@ -124,5 +160,5 @@ const Saves = (() => {
     if(correct) s.inventory[slot]++;
     return {difficulty,streak,sectionBonus,total,coin:correct ? items[slot].name : null};
   }
-  return {key,dayKey,progress,rewards,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,abandon,finish};
+  return {key,dayKey,progress,rewards,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

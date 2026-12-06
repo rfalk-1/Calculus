@@ -4,7 +4,12 @@ const Curriculum = (() => {
     {id:"0.2",title:"Important Trigonometric Identities",level:2,bonus:2},
     {id:"0.3",title:"Product-to-Sum Identities",level:3,bonus:4},
     {id:"0.4",title:"Three Standard Trigonometric Substitutions",level:4,bonus:6},
-    {id:"0.5",title:"Other Essential Formulas",level:5,bonus:8}
+    {id:"0.5",title:"Other Essential Formulas",level:5,bonus:8},
+    {id:"1.1",title:"The Fundamental Theorem",level:5,bonus:10},
+    {id:"1.2",title:"Variable Limits and the Chain Rule",level:6,bonus:11},
+    {id:"1.3",title:"Limits of Integrals",level:7,bonus:12},
+    {id:"1.4",title:"Functions Defined by Integrals",level:8,bonus:13},
+    {id:"1.5",title:"Recovery and Piecewise Integrals",level:9,bonus:14}
   ];
   const bank=[];
   const M=Formula;
@@ -164,6 +169,28 @@ const Curriculum = (() => {
       [id==="harmonic-tail"?"The upper logarithm grows without bound and ln(1) = 0.":"The lower logarithm tends to negative infinity. Subtracting it makes the integral grow without bound.",""]
     ]);
   }
+  bank.push(...chapterOneQuestions());
+  const challenges=[
+    {level:5,size:10,minRank:4,bonus:200},
+    {level:9,size:10,minRank:5,bonus:300}
+  ];
+  function challengePool(chapter){
+    return bank.filter(q=>q.section.startsWith(chapter+".") && q.rank>=challenges[chapter].minRank);
+  }
+  function challengeDeck(chapter){
+    const pool=challengePool(chapter);
+    for(let i=pool.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [pool[i],pool[j]]=[pool[j],pool[i]];
+    }
+    const seen=new Set(), first=[], rest=[];
+    for(const q of pool){
+      const family=q.id.replace(/(?:\/\d+)+$/,"");
+      (seen.has(family)?rest:first).push(q.id);
+      seen.add(family);
+    }
+    return first.concat(rest).slice(0,challenges[chapter].size);
+  }
   function draw(section,previous,streak=0){
     const choices=bank.filter(q=>q.section===section && q.id!==previous);
     const boost=Math.min(streak,10)/10;
@@ -176,5 +203,5 @@ const Curriculum = (() => {
     }
     return choices.at(-1);
   }
-  return {sections,bank,draw};
+  return {sections,bank,draw,challenges,challengeDeck,challengePool};
 })();

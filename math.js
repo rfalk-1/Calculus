@@ -197,9 +197,10 @@ const Formula = (() => {
   const body=s=>markup(parse(s));
   const isInfinity=s=>/^\+?\s*(?:\\infty|∞)$/.test(s.trim().replace(/^\$(.*)\$$/,"$1").trim());
   const scalarBody=s=>isInfinity(s)?"<mo>∞</mo>":body(s);
-  function integral(s,bounds){
+  function integral(s,bounds,variable="x"){
     const sign=bounds?"<msubsup><mo>∫</mo>"+bounds.map(scalarBody).join("")+"</msubsup>":"<mo>∫</mo>";
-    return sign+markup(parse(s),2)+"<mspace width='0.16em'/><mi mathvariant='normal'>d</mi><mi>x</mi>";
+    const integrand=markup(parse(s),2).replaceAll("<mi>x</mi>","<mi>"+variable+"</mi>");
+    return sign+integrand+"<mspace width='0.16em'/><mi mathvariant='normal'>d</mi><mi>"+variable+"</mi>";
   }
   function correctValue(answer,expected){
     if(isInfinity(expected)) return isInfinity(answer);
@@ -208,5 +209,17 @@ const Formula = (() => {
       return Number.isFinite(actual) && Math.abs(actual-value)<=1e-9*Math.max(1,Math.abs(value));
     }catch{return false}
   }
-  return {parse,correct,correctValue,body,wrap,integral,render:s=>wrap(scalarBody(s))};
+  function correctExpression(answer,expected,positive=false){
+    try{
+      const actual=parse(answer),target=parse(expected);
+      if(contains(actual,"C")) return false;
+      const points=[-2.37,-1,-0.53,0,0.27,0.81,1,1.73,2.19];
+      for(let i=0;i<7;i++) points.push(0.05+Math.random()*2.8);
+      return points.filter(x=>!positive || x>0).every(x=>{
+        const value=dual(target,x)[0],given=dual(actual,x)[0];
+        return !Number.isFinite(value) || (Number.isFinite(given) && Math.abs(given-value)<=1e-9*Math.max(1,Math.abs(value)));
+      });
+    }catch{return false}
+  }
+  return {parse,correct,correctValue,correctExpression,body,wrap,integral,render:s=>wrap(scalarBody(s))};
 })();
