@@ -2,7 +2,7 @@
 const app=document.getElementById("app"), file=document.getElementById("file"), notice=document.getElementById("notice");
 let screen="menu", player=null, attempt=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
 let selectedChapter=0;
-let packTab="coins", poolSlot=5, drawResult="";
+let packTab="items", drawResult="";
 const chapterTitles=["Essential Integration Formula Sheet","Using the Fundamental Theorem of Calculus"];
 const paths={
  play:"<path d='m7 4 12 8-12 8z'/>",folder:"<path d='M3 7V5h6l2 3h9v2M3 9h18l-3 10H3z'/>",
@@ -40,7 +40,7 @@ function instructions(){
  <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. At Level 9, a perfect Chapter 1 challenge earns 300 XP. You can resume a run from the study desk.</p></section>
  <section><h2>Chapter 1</h2><p>Sections open from Levels 6–10 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyCoins.login} Coin-F. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyCoins.practice} Coin-F. Both rewards are added automatically.</p></section>
- <section><h2>Coins and characters</h2><p>Correct answers in practice and challenges earn ${Saves.primogemReward(1)} Primogems at difficulty 1, plus ${Saves.primogemReward(2)-Saves.primogemReward(1)} for each additional difficulty point. In Backpack → Pools, spend ${Saves.drawCost} Primogems per draw or ${10*Saves.drawCost} for ten draws. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
+ <section><h2>Coins and characters</h2><p>Correct answers in practice and challenges earn ${Saves.primogemReward(1)} Primogems at difficulty 1, plus ${Saves.primogemReward(2)-Saves.primogemReward(1)} for each additional difficulty point. In Backpack → Pool, spend ${Saves.drawCost} Primogems per draw or ${10*Saves.drawCost} for ten draws. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your collection in the Backpack. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
  <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
  <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
@@ -65,25 +65,25 @@ function desk(){
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("backpack","Backpack","secondary end","bag")}${button("export","Export save","link","disk")}</div>`,false);
 }
 function backpack(){
- const nav=["coins","pools","characters"].map(tab=>`<button class="secondary" data-act="pack-${tab}" aria-pressed="${packTab===tab}">${tab[0].toUpperCase()+tab.slice(1)}</button>`).join("");
- const content=packTab==="coins"?coinShelf():packTab==="pools"?poolView():companionView();
+ const nav=["items","pool","characters"].map(tab=>`<button class="secondary" data-act="pack-${tab}" aria-pressed="${packTab===tab}">${tab[0].toUpperCase()+tab.slice(1)}</button>`).join("");
+ const content=packTab==="items"?itemShelf():packTab==="pool"?poolView():companionView();
  return page(`${previous("desk","Study desk")}<h1>Backpack</h1><nav class="chapter-nav" aria-label="Backpack">${nav}</nav>${content}`,false);
 }
-function coinShelf(){
- const collected=player.inventory.filter(count=>count>0).length;
- const rows=Saves.items.map(({name,quality},index)=>{
-   const count=player.inventory[index];
+function itemShelf(){
+ const entries=[{name:"Primogem",quality:"S",count:player.primogems},
+   ...Saves.items.map((coin,i)=>({...coin,count:player.inventory[i]}))];
+ const collected=entries.filter(item=>item.count>0).length;
+ const rows=entries.map(({name,quality,count})=>{
    return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong></div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
  }).join("");
- return `<p class="meta">${player.primogems} Primogems · ${collected} / ${Saves.items.length} held</p><ul class="collection">${rows}</ul>`;
+ return `<p class="meta">${collected} / ${entries.length} item types held</p><ul class="collection">${rows}</ul>`;
 }
 function poolView(){
- const tabs=Saves.pools.map(({slot})=>`<button class="secondary" data-act="pool-${slot}" aria-pressed="${slot===poolSlot}">${Saves.items[slot].quality}</button>`).join("");
- const item=Saves.items[poolSlot], held=player.primogems;
- const odds=Saves.drawOdds(player,poolSlot);
+ const held=player.primogems;
+ const odds=Saves.drawOdds(player);
  const rows=odds.map(o=>`<li><span>${o.name}</span><span>${(100*o.chance).toFixed(2)}%</span></li>`).join("");
  const petChance=Math.round(odds.reduce((sum,o)=>sum+(o.pet?o.chance:0),0)*100);
- return `<section class="box"><h2>${item.quality} pool</h2><nav class="chapter-nav" aria-label="Pool quality">${tabs}</nav><p>${held} Primogems · ${petChance}% character chance</p>
+ return `<section class="box"><h2>Draw pool</h2><p>${held} Primogems · ${petChance}% character chance</p>
  <div class="actions">${[1,10].map(count=>`<button class="primary" data-act="draw-${count}" ${held<count*Saves.drawCost?"disabled":""}>Draw ×${count} · ${count*Saves.drawCost} Primogems</button>`).join("")}</div>
  <p class="draw-result" role="status">${drawResult}</p><details><summary>Drop rates</summary><ul class="odds">${rows}</ul></details></section>`;
 }
@@ -193,14 +193,13 @@ async function action(id){
      s.lastLogin=now.toISOString();
      if(id==="restore") s.activeAttempt=null;
    },{create:id==="start",incoming:id==="restore"?imported:null});
-   player=tx.s;selectedChapter=0;packTab="coins";drawResult="";imported=null;go("desk");showAwards(tx);return;
+   player=tx.s;selectedChapter=0;packTab="items";drawResult="";imported=null;go("desk");showAwards(tx);return;
  }
  if(id==="backpack"){go("backpack");return}
  if(screen==="backpack"){
    if(id.startsWith("pack-")){packTab=id.slice(5);drawResult="";render();return}
-   if(id.startsWith("pool-")){poolSlot=Number(id.slice(5));drawResult="";render();return}
    if(id.startsWith("draw-")){
-     const {value:prizes}=await activeUpdate(s=>Saves.drawPool(s,poolSlot,Number(id.slice(5))));
+     const {value:prizes}=await activeUpdate(s=>Saves.drawPool(s,Number(id.slice(5))));
      const counts=new Map();
      for(const prize of prizes) counts.set(prize.name,(counts.get(prize.name)||0)+1);
      drawResult=Array.from(counts,([name,count])=>name+" ×"+count).join(" · ");

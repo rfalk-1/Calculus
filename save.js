@@ -5,7 +5,6 @@ const Saves = (() => {
   const rewards={login:20,practice:30};
   const dailyCoins={login:2,practice:3};
   const companions=["Kaavi","Ichihime","Yui Yagi"];
-  const pools=[{slot:5,petRate:.01},{slot:6,petRate:.02},{slot:7,petRate:.04},{slot:8,petRate:.08}];
   const firstLevelCost=100, levelCostGrowth=25, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
   const coinIndex=rank=>Math.max(0,rank-2);
@@ -122,22 +121,22 @@ const Saves = (() => {
     s.inventory[0]+=dailyCoins[task];
     return true;
   }
-  function drawOdds(s,slot){
-    const pool=pools.find(p=>p.slot===slot);
-    if(!pool) throw Error("Unknown pool.");
+  function drawOdds(s){
     const missing=companions.filter(p=>!s.pets.includes(p));
-    const petRate=missing.length?pool.petRate:0;
-    const weights=2**(slot+1)-1;
-    const coins=items.slice(0,slot+1).map((item,i)=>({coin:i,name:item.name,chance:(1-petRate)*2**(slot-i)/weights}));
+    const petRate=missing.length ? .01 : 0;
+    // Coin-F through Coin-A have relative weights of 32, 16, 8, 4, 2 and 1.
+    const weights=[32,16,8,4,2,1];
+    const total=weights.reduce((sum,weight)=>sum+weight,0);
+    const coins=weights.map((weight,i)=>({coin:i,name:items[i].name,chance:(1-petRate)*weight/total}));
     return coins.concat(missing.map(pet=>({pet,name:pet,chance:petRate/missing.length})));
   }
-  function drawPool(s,slot,count){
+  function drawPool(s,count){
     if(count!==1 && count!==10) throw Error("Choose one or ten draws.");
     const cost=count*drawCost;
     if(s.primogems<cost) throw Error("Not enough Primogems.");
     const prizes=[];
     for(let i=0;i<count;i++){
-      const odds=drawOdds(s,slot);
+      const odds=drawOdds(s);
       let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
       const prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
       if(prize.pet) s.pets.push(prize.pet);
@@ -210,5 +209,5 @@ const Saves = (() => {
     s.xp+=total;
     return {difficulty,streak,sectionBonus,total};
   }
-  return {key,dayKey,progress,rewards,dailyCoins,companions,pools,drawOdds,drawPool,drawCost,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyCoins,companions,drawOdds,drawPool,drawCost,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();
