@@ -1,6 +1,7 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=10, drawCost=160;
+  const saveVersion=11, drawCost=160;
+  const gifts=[{name:"Blue Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
   const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
   const dailyCoins={login:2,practice:3};
@@ -21,7 +22,7 @@ const Saves = (() => {
   }
   function fresh(now){
     return {game:"Calculus",version:saveVersion,pets:[],equipped:null,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
-      primogems:0,inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
+      primogems:0,gifts:gifts.map(()=>0),inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
@@ -43,6 +44,8 @@ const Saves = (() => {
     const adjustedXP=Math.floor(version>=2 && version<8 ? xp/2 : xp);
     const primogems=version<10 ? 0 : s.primogems;
     if(!count(primogems)) throw Error("Invalid Primogem balance.");
+    const giftCounts=version<11 ? gifts.map(()=>0) : s.gifts;
+    if(!Array.isArray(giftCounts) || giftCounts.length!==gifts.length || !giftCounts.every(count)) throw Error("Invalid gift inventory.");
     let inventory=version>=3 ? s.inventory : items.map(()=>0);
     const activeAttempt=version>=3 ? s.activeAttempt : null;
     const slots=version===3 ? 10 : items.length;
@@ -72,7 +75,7 @@ const Saves = (() => {
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
     const pets=saved.map(p=>companions[roster.indexOf(p)]);
     const equipped=selected===null?null:companions[roster.indexOf(selected)];
-    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,primogems,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,primogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
@@ -124,11 +127,9 @@ const Saves = (() => {
   function drawOdds(s){
     const missing=companions.filter(p=>!s.pets.includes(p));
     const petRate=missing.length ? .01 : 0;
-    // Coin-F through Coin-A have relative weights of 32, 16, 8, 4, 2 and 1.
-    const weights=[32,16,8,4,2,1];
-    const total=weights.reduce((sum,weight)=>sum+weight,0);
-    const coins=weights.map((weight,i)=>({coin:i,name:items[i].name,chance:(1-petRate)*weight/total}));
-    return coins.concat(missing.map(pet=>({pet,name:pet,chance:petRate/missing.length})));
+    const giftRates=[.90,missing.length ? .09 : .10];
+    return gifts.map((item,gift)=>({...item,gift,chance:giftRates[gift]}))
+      .concat(missing.map(pet=>({pet,name:pet,chance:petRate/missing.length})));
   }
   function drawPool(s,count){
     if(count!==1 && count!==10) throw Error("Choose one or ten draws.");
@@ -140,7 +141,7 @@ const Saves = (() => {
       let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
       const prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
       if(prize.pet) s.pets.push(prize.pet);
-      else s.inventory[prize.coin]++;
+      else s.gifts[prize.gift]++;
       prizes.push(prize);
     }
     s.primogems-=cost;
@@ -209,5 +210,5 @@ const Saves = (() => {
     s.xp+=total;
     return {difficulty,streak,sectionBonus,total};
   }
-  return {key,dayKey,progress,rewards,dailyCoins,companions,drawOdds,drawPool,drawCost,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyCoins,companions,gifts,drawOdds,drawPool,drawCost,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

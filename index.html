@@ -6,23 +6,26 @@
   <meta name="theme-color" content="#f8f8f2">
   <title>Calculus</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Crect width='50' height='50' rx='10' fill='%232f45d3'/%3E%3Ctext x='11' y='39' fill='white' font-size='40'%3E%E2%88%AB%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=0.6.0">
   <script defer src="./math.js"></script>
   <script defer src="./chapter1.js"></script>
   <script defer src="./questions.js"></script>
-  <script defer src="./save.js"></script>
+  <script defer src="./save.js?v=0.6.0"></script>
   <script defer src="./surface.js"></script>
-  <script defer src="./companions.js"></script>
-  <script defer src="./game.js"></script>
+  <script defer src="./companions.js?v=0.6.0"></script>
+  <script defer src="./game.js?v=0.6.0"></script>
 </head>
 <body>
   <header class="mast"><button class="brand" id="home" aria-label="Calculus main menu"><span class="monogram" aria-hidden="true">∫</span>Calculus</button><time id="date"></time></header>
   <main id="app"></main>
   <dialog id="draw-reveal" aria-label="Draw result"></dialog>
-  <footer><span class="chapterfoot"><i></i>Chapter 0 <span class="slash">/</span> <span>Essential Integration Formula Sheet</span></span><button id="open-history" aria-haspopup="dialog" aria-controls="release-history">Release notes · v0.5.1</button></footer>
+  <footer><span class="chapterfoot"><i></i>Chapter 0 <span class="slash">/</span> <span>Essential Integration Formula Sheet</span></span><button id="open-history" aria-haspopup="dialog" aria-controls="release-history">Release notes · v0.6.0</button></footer>
   <dialog id="release-history" aria-labelledby="history-title">
     <header><h2 id="history-title">Release notes</h2><form method="dialog"><button class="secondary" autofocus>Close</button></form></header>
     <div class="release-list" tabindex="0" role="region" aria-label="Version history">
+      <section><span class="meta">v0.6.0</span><h3>Gift draws and coin collections</h3>
+        <p>Open the draw pool from the study desk to see your Primogem balance. Draws reveal Blue Gifts (90%), Epic Gifts (9%), or a new character (1%). After you collect every character, the Epic Gift rate rises to 10%.</p>
+        <p>The backpack lists owned items by quality, with A-quality Primogems and a separate Coins collection.</p></section>
       <section><span class="meta">v0.5.1</span><h3>One draw pool and a unified inventory</h3>
         <p>Single draws and ten-draws now share one pool with the original A-pool drop rates. The Items tab shows your S-quality Primogem balance alongside all nine coin types.</p></section>
       <section><span class="meta">v0.5.0</span><h3>Primogems and ten-draws</h3>
