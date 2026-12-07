@@ -51,6 +51,10 @@ const Curriculum = (() => {
     ["natural-exp",1,"e^x","e^x","The natural exponential is its own derivative."],
     ["sine",1,"\\sin{x}","-\\cos{x}","The derivative of negative cosine is sine."],
     ["cosine",1,"\\cos{x}","\\sin{x}","The derivative of sine is cosine."],
+    ["tangent-log",2,"tan(x)","-ln|cos(x)|","Write $tan(x)=sin(x)/cos(x)$. Set $u=cos(x)$, so $du=-sin(x)dx$. Integrating $-1/u$ gives $-ln|u|$."],
+    ["cotangent-log",2,"cot(x)","ln|sin(x)|","Write $cot(x)=cos(x)/sin(x)$. Set $u=sin(x)$, so $du=cos(x)dx$. Integrating $1/u$ gives $ln|u|$."],
+    ["secant-log",3,"sec(x)","ln|sec(x)+tan(x)|","Set $u=sec(x)+tan(x)$. Then $du=sec(x)(tan(x)+sec(x))dx$, so $sec(x)dx=du/u$. Integrate and substitute back."],
+    ["cosecant-log",3,"csc(x)","ln|csc(x)-cot(x)|","Set $u=csc(x)-cot(x)$. Then $du=csc(x)(csc(x)-cot(x))dx$, so $csc(x)dx=du/u$. Integrate and substitute back."],
     ["secant-square",2,"\\sec^{2}{x}","\\tan{x}","The derivative of tangent is secant squared."],
     ["cosecant-square",2,"\\csc^{2}{x}","-\\cot{x}","The derivative of cotangent is negative cosecant squared."],
     ["secant-tangent",2,"\\sec{x}\\tan{x}","\\sec{x}","The derivative of secant is secant times tangent."],
@@ -169,6 +173,15 @@ const Curriculum = (() => {
       [id==="harmonic-tail"?"The upper logarithm grows without bound and $ln(1)=0$.":"The lower logarithm tends to negative infinity. Subtracting it makes the integral grow without bound.",""]
     ]);
   }
+  const I="<mi>I</mi>", secTan=M.body("sec(x)*tan(x)");
+  exercise("6.2","secant-cubed",6,"sec(x)^3","(sec(x)*tan(x)+ln|sec(x)+tan(x)|)/2",[
+    ["Call the integral "+M.wrap(I)+". For integration by parts, choose $u=sec(x)$ and $dv=sec(x)^2 dx$. Then $du=sec(x)tan(x)dx$ and $v=tan(x)$.",
+      equation(I,secTan+"<mo>−</mo>"+M.integral("sec(x)*tan(x)^2"))],
+    ["Substitute $tan(x)^2=sec(x)^2-1$ and distribute the minus sign.",
+      equation(I,secTan+"<mo>−</mo>"+I+"<mo>+</mo>"+M.integral("sec(x)"))],
+    ["Add the original integral to both sides and use the logarithmic primitive of secant.",
+      equation("<mn>2</mn>"+I,secTan+"<mo>+</mo>"+M.body("ln|sec(x)+tan(x)|"))]
+  ]);
   bank.push(...chapterOneQuestions());
   const challenges=[
     {level:5,size:10,minRank:4,bonus:200},
