@@ -4,7 +4,7 @@ const Saves = (() => {
   const gifts=[{name:"Blue Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
   const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
-  const dailyItems={login:{name:"Primogems",amount:2},practice:{name:"Coin-F",amount:3}};
+  const dailyPrimogems={login:30,practice:50};
   const companions=["Kaavi","Ichihime","Yui Yagi"];
   const firstLevelCost=100, levelCostGrowth=25, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
@@ -126,8 +126,7 @@ const Saves = (() => {
     if(s.daily[task]) return false;
     s.daily[task]=true;
     s.xp+=rewards[task];
-    if(task==="login") s.primogems+=dailyItems.login.amount;
-    else s.inventory[0]+=dailyItems.practice.amount;
+    s.primogems+=dailyPrimogems[task];
     return true;
   }
   function drawOdds(s){
@@ -221,5 +220,5 @@ const Saves = (() => {
     s.xp+=total;
     return {difficulty,streak,sectionBonus,total};
   }
-  return {key,dayKey,progress,rewards,dailyItems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyPrimogems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

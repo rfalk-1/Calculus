@@ -39,7 +39,7 @@ function instructions(){
  <section><h2>Definite integrals</h2><p>Enter the value of the integral. For an improper integral that diverges to positive infinity, enter <code>\\infty</code>.</p></section>
  <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. At Level 9, a perfect Chapter 1 challenge earns 300 XP. You can resume a run from the study desk.</p></section>
  <section><h2>Chapter 1</h2><p>Sections open from Levels 6–10 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
- <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyItems.login.amount} Primogems. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyItems.practice.amount} Coin-F. Both rewards are added automatically.</p></section>
+ <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyPrimogems.login} Primogems. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyPrimogems.practice} Primogems. Both rewards are added automatically.</p></section>
  <section><h2>Coins and characters</h2><p>Correct answers in practice and challenges earn ${Saves.primogemReward(1)} Primogems at difficulty 1, plus ${Saves.primogemReward(2)-Saves.primogemReward(1)} for each additional difficulty point. Open Draw pool at the study desk and spend ${Saves.drawPrices[1]} Primogems per draw or ${Saves.drawPrices[10]} for ten draws. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your coin collection in Backpack → Coins. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
  <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
@@ -48,7 +48,7 @@ function instructions(){
 }
 function taskRow(id,label){
  const done=player.daily[id];
- return `<div class="task"><div>${label}<small>+${Saves.rewards[id]} XP · +${Saves.dailyItems[id].amount} ${Saves.dailyItems[id].name}</small></div><span class="task-status ${done?"done":""}">${done?"✓ Complete":"Pending"}</span></div>`;
+ return `<div class="task"><div>${label}<small>+${Saves.rewards[id]} XP · +${Saves.dailyPrimogems[id]} Primogems</small></div><span class="task-status ${done?"done":""}">${done?"✓ Complete":"Pending"}</span></div>`;
 }
 function desk(){
  const {level,earned,required}=Saves.progress(player.xp);
@@ -88,7 +88,7 @@ function poolView(){
  const petChance=Math.round(odds.reduce((sum,o)=>sum+(o.pet?o.chance:0),0)*100);
  return page(`${previous("desk","Study desk")}<h1>Draw pool</h1><section class="box"><div class="pool-balance"><span>Primogems</span><strong>${held.toLocaleString("en-US")}</strong></div>
  <div class="actions">${[1,10].map(count=>`<button class="primary" data-act="draw-${count}" ${held<Saves.drawPrices[count]?"disabled":""}>Draw ×${count} · ${Saves.drawPrices[count]} Primogems</button>`).join("")}</div>
- <p class="draw-result" role="status">${drawResult}</p><p>Every ten-draw guarantees an Epic Gift. If the first nine miss, the tenth is an Epic Gift.</p><details><summary>Standard drop rates · ${petChance}% character chance</summary><ul class="odds">${rows}</ul></details></section>`);
+ <p class="draw-result" role="status">${drawResult}</p><p>Every ten-draw guarantees an Epic Gift.</p><details><summary>Standard drop rates · ${petChance}% character chance</summary><ul class="odds">${rows}</ul></details></section>`);
 }
 function companionView(){
  const cards=Saves.companions.map(name=>{
@@ -123,7 +123,7 @@ function quiz(){
 function review(){
  const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${Formula.prose(label)}${equation?`<div class="equation">${equation}</div>`:""}</div></div>`).join("");
  const {difficulty,streak,sectionBonus,total}=result.reward;
- const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP · +${Saves.dailyItems[task].amount} ${Saves.dailyItems[task].name}`).join("");
+ const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP · +${Saves.dailyPrimogems[task]} Primogems`).join("");
  const r=result.reward, challenging=r.chapter!==undefined;
  const loot=r.coin?`+1 ${r.coin} · +${r.primogems} Primogems`:"";
  const reward=challenging?[loot,total?"+"+total+" XP":""].filter(Boolean).join(" · "):
@@ -171,7 +171,7 @@ function showAwards({s,awards,previousLevel,value}){
    Curriculum.challenges.forEach((c,ch)=>{if(previousLevel<c.level && c.level<=level && (ch===0 || s.cleared[0])) lines.push("Unlocked: Chapter "+ch+" challenge")});
  }
  if(value?.firstClear && value.chapter===0) lines.push("Chapter 1 unlocked");
- if(awards.length) lines.push(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP · +${Saves.dailyItems[task].amount} ${Saves.dailyItems[task].name}`).join("\n"));
+ if(awards.length) lines.push(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP · +${Saves.dailyPrimogems[task]} Primogems`).join("\n"));
  if(lines.length) flash(lines.join("\n"),level>previousLevel?9000:4000);
 }
 async function activeUpdate(fn){
