@@ -1,10 +1,10 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=11, drawCost=160;
+  const saveVersion=12, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
   const gifts=[{name:"Blue Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
   const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
-  const dailyCoins={login:2,practice:3};
+  const dailyItems={login:{name:"Primogems",amount:2},practice:{name:"Coin-F",amount:3}};
   const companions=["Kaavi","Ichihime","Yui Yagi"];
   const firstLevelCost=100, levelCostGrowth=25, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
@@ -22,7 +22,7 @@ const Saves = (() => {
   }
   function fresh(now){
     return {game:"Calculus",version:saveVersion,pets:[],equipped:null,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
-      primogems:0,gifts:gifts.map(()=>0),inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
+      welcomeClaimed:false,primogems:0,gifts:gifts.map(()=>0),inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
@@ -43,6 +43,8 @@ const Saves = (() => {
        (version===1 && !count(2*xp))) throw Error("Invalid XP in save.");
     const adjustedXP=Math.floor(version>=2 && version<8 ? xp/2 : xp);
     const primogems=version<10 ? 0 : s.primogems;
+    const welcomeClaimed=version<12 ? false : s.welcomeClaimed;
+    if(typeof welcomeClaimed!=="boolean") throw Error("Invalid welcome reward status.");
     if(!count(primogems)) throw Error("Invalid Primogem balance.");
     const giftCounts=version<11 ? gifts.map(()=>0) : s.gifts;
     if(!Array.isArray(giftCounts) || giftCounts.length!==gifts.length || !giftCounts.every(count)) throw Error("Invalid gift inventory.");
@@ -75,7 +77,7 @@ const Saves = (() => {
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
     const pets=saved.map(p=>companions[roster.indexOf(p)]);
     const equipped=selected===null?null:companions[roster.indexOf(selected)];
-    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,primogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,welcomeClaimed,primogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
@@ -97,6 +99,9 @@ const Saves = (() => {
       let s=incoming ? validate(incoming) : current || (create && fresh(now));
       if(!s) throw Error("No local save found.");
       const previousLevel=progress(s.xp).level;
+      if(incoming && current?.id===s.id && current.welcomeClaimed) s.welcomeClaimed=true;
+      const welcomeAwarded=Boolean((create || incoming) && !s.welcomeClaimed);
+      if(welcomeAwarded){s.primogems+=welcomePrimogems;s.welcomeClaimed=true}
       // Restoring an older export of the current profile keeps its latest daily claims.
       if(incoming && current?.id===s.id && current.daily.date>=s.daily.date){
         if(current.daily.date>s.daily.date) s.daily=daily(current.daily.date);
@@ -113,7 +118,7 @@ const Saves = (() => {
         if(s.daily.completed && awardDaily(s,"practice")) awards.push("practice");
       }
       localStorage.setItem(key,JSON.stringify(validate(s)));
-      return {s,value,awards,previousLevel};
+      return {s,value,awards,previousLevel,welcomeAwarded};
     };
     return navigator.locks ? navigator.locks.request(key,transact) : Promise.resolve().then(transact);
   }
@@ -121,7 +126,8 @@ const Saves = (() => {
     if(s.daily[task]) return false;
     s.daily[task]=true;
     s.xp+=rewards[task];
-    s.inventory[0]+=dailyCoins[task];
+    if(task==="login") s.primogems+=dailyItems.login.amount;
+    else s.inventory[0]+=dailyItems.practice.amount;
     return true;
   }
   function drawOdds(s){
@@ -133,13 +139,18 @@ const Saves = (() => {
   }
   function drawPool(s,count){
     if(count!==1 && count!==10) throw Error("Choose one or ten draws.");
-    const cost=count*drawCost;
+    const cost=drawPrices[count];
     if(s.primogems<cost) throw Error("Not enough Primogems.");
     const prizes=[];
     for(let i=0;i<count;i++){
       const odds=drawOdds(s);
-      let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
-      const prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
+      let prize;
+      if(i===9 && !prizes.some(p=>p.gift===1)){
+        prize=odds.find(option=>option.gift===1);
+      }else{
+        let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
+        prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
+      }
       if(prize.pet) s.pets.push(prize.pet);
       else s.gifts[prize.gift]++;
       prizes.push(prize);
@@ -210,5 +221,5 @@ const Saves = (() => {
     s.xp+=total;
     return {difficulty,streak,sectionBonus,total};
   }
-  return {key,dayKey,progress,rewards,dailyCoins,companions,gifts,drawOdds,drawPool,drawCost,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyItems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

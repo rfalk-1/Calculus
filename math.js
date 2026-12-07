@@ -206,19 +206,33 @@ const Formula = (() => {
     return prec[k]<outer ? fence(s) : s;
   }
   const wrap=s=>"<math displaystyle='true'><mrow>"+s+"</mrow></math>";
-  const body=s=>markup(parse(s));
+  // Remove unit factors on the display tree before deciding signs and parentheses.
+  const one=t=>t[0]==="num" && t[1]===1;
+  function displayTree(node){
+    const parts=node.map(part=>Array.isArray(part)?displayTree(part):part);
+    const [kind,a,b]=parts;
+    if(kind==="*"){
+      if(one(a)) return b;
+      if(one(b)) return a;
+      if(a[0]==="neg" && one(a[1])) return ["neg",b];
+      if(b[0]==="neg" && one(b[1])) return ["neg",a];
+    }
+    return parts;
+  }
+  const typeset=(s,outer=0,lesson=false)=>markup(displayTree(parse(s,lesson)),outer);
+  const body=s=>typeset(s);
   const isInfinity=s=>/^\+?\s*(?:\\infty|∞)$/.test(s.trim().replace(/^\$(.*)\$$/,"$1").trim());
   const scalarBody=s=>isInfinity(s)?"<mo>∞</mo>":body(s);
   // Dollar-delimited fragments in trusted question-bank prose use the same MathML layout.
   function prose(text){
     const operators={"<":"&lt;",">":"&gt;","=":"=","≠":"≠","≥":"≥","≤":"≤"};
     return text.replace(/\$([^$]+)\$/g,(_,expr)=>wrap(expr.split(/([=<>≠≥≤])/).map(part=>
-      Object.hasOwn(operators,part)?"<mo>"+operators[part]+"</mo>":markup(parse(part.trim(),true))
+      Object.hasOwn(operators,part)?"<mo>"+operators[part]+"</mo>":typeset(part.trim(),0,true)
     ).join("")));
   }
   function integral(s,bounds,variable="x"){
     const sign=bounds?"<msubsup><mo>∫</mo>"+bounds.map(scalarBody).join("")+"</msubsup>":"<mo>∫</mo>";
-    const integrand=markup(parse(s),2).replaceAll("<mi>x</mi>","<mi>"+variable+"</mi>");
+    const integrand=typeset(s,2).replaceAll("<mi>x</mi>","<mi>"+variable+"</mi>");
     return sign+integrand+"<mspace width='0.16em'/><mi mathvariant='normal'>d</mi><mi>"+variable+"</mi>";
   }
   function correctValue(answer,expected){
