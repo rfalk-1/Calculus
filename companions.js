@@ -1,8 +1,8 @@
 const CharacterCards = (() => {
   const catalogue={
-    Kaavi:{image:"kaavi",color:"#344265",gold:"#dbc594"},
-    Ichihime:{image:"ichihime",color:"#873f42",gold:"#f0cc94"},
-    "Yui Yagi":{image:"yui-yagi",color:"#385255",gold:"#d2ddb3"}
+    "Tendou Kei":{image:"kei",color:"#38415b",gold:"#e6c9d8"},
+    "Takanashi Hoshino":{image:"hoshino",color:"#755970",gold:"#f2d7b5"},
+    "Sunaookami Shiroko":{image:"shiroko",color:"#43596e",gold:"#c0e4ec"}
   };
   function portrait(name){
     const art=catalogue[name];

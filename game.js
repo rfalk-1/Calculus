@@ -35,18 +35,10 @@ function menu(){
 }
 function instructions(){
  return page(`${previous()}<h1>Instruction</h1><div class="prose">
- <section><h2>Practice</h2><p>Choose any unlocked section at the study desk. The five sections of Chapter 0 open at Levels 1–5. Each practice draws one question from your section. Each win makes harder questions more likely, up to a streak of 10.</p></section>
- <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
- <section><h2>Definite integrals</h2><p>Enter the value of the integral. For an improper integral that diverges to positive infinity, enter <code>\\infty</code>.</p></section>
- <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. Each perfect chapter challenge opens the next chapter. Clear Chapter 11 to finish the course. You can resume a run from the study desk.</p></section>
- <section><h2>Chapter 1</h2><p>Sections open from Levels 6–10 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
- <section><h2>Chapters 2–11</h2><p>New sections open one level apart, starting at Level 11. Later sections award more XP per correct answer. Each chapter challenge opens at its final section’s level and a perfect run awards one level’s XP at that level.</p></section>
- <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyPrimogems.login} Primogems. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyPrimogems.practice} Primogems. Both rewards are added automatically.</p></section>
- <section><h2>Coins and characters</h2><p>Correct answers in practice and challenges earn ${Saves.primogemReward(1)} Primogems at difficulty 1, plus ${Saves.primogemReward(2)-Saves.primogemReward(1)} for each additional difficulty point. Open Draw pool at the study desk and spend ${Saves.drawPrices[1]} Primogems per draw or ${Saves.drawPrices[10]} for ten draws. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
- <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your coin collection in Backpack → Coins. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
- <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
- <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
- <section><h2>Saves</h2><p>Progress saves automatically in this browser. Use Load to resume or import a JSON save. Choose Export save at the study desk to take your progress with you.</p></section></div>`);
+ <section><h2>Practice</h2><p>Choose a section at the study desk and answer in LaTeX. For an indefinite integral, include <i>C</i> (for example, <code>\\frac{x^2}{2}+C</code>). Submit to see the worked solution.</p></section>
+ <section><h2>Chapters</h2><p>Level up to unlock sections. Each chapter’s ten-question challenge opens with its final section. Answer all ten correctly to earn bonus XP and advance.</p></section>
+ <section><h2>Rewards</h2><p>Correct answers earn coins and Primogems. In practice, they also earn XP, and win streaks make harder questions more likely. Daily rewards arrive automatically when you log in and finish a practice. Spend Primogems in the draw pool for gifts and characters.</p></section>
+ <section><h2>Saves</h2><p>Progress saves in this browser. Use <b>Export save</b> at the study desk and <b>Load</b> on the main menu to move between devices.</p></section></div>`);
 }
 function taskRow(id,label){
  const done=player.daily[id];
@@ -97,7 +89,7 @@ function companionView(){
    const owned=player.pets.includes(name), active=player.equipped===name;
    return `<li class="character-card">${CharacterCards.portrait(name)}<h2>${name}</h2><button class="secondary" data-act="equip-${active?"none":name}" ${owned?"":"disabled"}>${active?"Remove from desk":owned?"Display at desk":"Locked"}</button></li>`;
  }).join("");
- return `<p class="meta">${player.pets.length} / ${Saves.companions.length} unlocked</p><ul class="character-list">${cards}</ul><p class="art-credit">Character artwork · <a href="https://mahjongsoul.yo-star.com/characters" target="_blank" rel="noopener">Mahjong Soul</a> · Catfood Studio / Yostar</p>`;
+ return `<p class="meta">${player.pets.length} / ${Saves.companions.length} unlocked</p><ul class="character-list">${cards}</ul><p class="art-credit">Blue Archive artwork © NEXON Games · <a href="https://bluearchive.wiki/" target="_blank" rel="noopener">Blue Archive Wiki</a></p>`;
 }
 function xpLine(){
  const {level,earned,required}=Saves.progress(player.xp);

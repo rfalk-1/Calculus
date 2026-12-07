@@ -184,9 +184,12 @@ const Curriculum = (() => {
   ]);
   bank.push(...chapterOneQuestions());
   const challenges=[
-    {level:5,size:10,minRank:4,bonus:200},
-    {level:9,size:10,minRank:5,bonus:300}
-  ];
+    {size:10,minRank:4,bonus:200},
+    {size:10,minRank:5,bonus:300}
+  ].map((challenge,ch)=>{
+    const chapterSections=sections.filter(section=>section.id.startsWith(ch+"."));
+    return {...challenge,level:Math.max(...chapterSections.map(section=>section.level))};
+  });
   const titles=["Essential Integration Formula Sheet","Using the Fundamental Theorem of Calculus"];
   const firstLevelCost=100, levelCostGrowth=25;
   const levelCost=level=>firstLevelCost+(level-1)*levelCostGrowth;

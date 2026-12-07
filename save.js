@@ -1,11 +1,11 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=13, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
+  const saveVersion=14, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
   const gifts=[{name:"Blue Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
   const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
   const dailyPrimogems={login:30,practice:50};
-  const companions=["Kaavi","Ichihime","Yui Yagi"];
+  const companions=["Tendou Kei","Takanashi Hoshino","Sunaookami Shiroko"];
   const {firstLevelCost,levelCostGrowth}=Curriculum;
   const xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
@@ -71,12 +71,15 @@ const Saves = (() => {
       if(run===null) continue;
       const {size,level}=Curriculum.challenges[ch];
       const pool=new Set(Curriculum.challengePool(ch).map(q=>q.id));
-      if(!run || !Curriculum.chapterOpen(cleared,ch) || progress(adjustedXP).level<level ||
+      // An existing Chapter 1 run could start at Level 9 before v0.9.0.
+      // Keep its deck through subsequent saves until the player can resume it.
+      const earliestSavedLevel=ch===1 ? 9 : level;
+      if(!run || !Curriculum.chapterOpen(cleared,ch) || progress(adjustedXP).level<earliestSavedLevel ||
          !Array.isArray(run.ids) || run.ids.length!==size || new Set(run.ids).size!==size ||
          !run.ids.every(id=>pool.has(id)) || !count(run.index) || run.index>=size ||
          !count(run.score) || run.score>run.index) throw Error("Invalid chapter challenge.");
     }
-    const roster=version===6?["GPT","DeepSeek","Claude"]:companions;
+    const roster=version===6?["GPT","DeepSeek","Claude"]:version<14?["Kaavi","Ichihime","Yui Yagi"]:companions;
     const saved=version<6?[]:s.pets, selected=version<6?null:s.equipped;
     if(!Array.isArray(saved) || saved.some(p=>!roster.includes(p)) || new Set(saved).size!==saved.length ||
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
