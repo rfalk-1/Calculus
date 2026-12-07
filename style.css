@@ -152,6 +152,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:400}
 .prompt{min-height:140px;display:grid;place-items:center;background:#eef0fb;border:1px solid #cdd2ea;border-radius:5px;margin:14px 0 24px;padding:20px;overflow:auto}
 math{font-family:"Cambria Math","STIX Two Math",math}
 .prompt math{font-size:clamp(30px,4.4vw,49px)}
+.model-conditions{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:10px 24px;max-width:100%}
 .answer{display:block;margin-bottom:7px;font-weight:550;font-size:14px}
 input[type=text]{width:100%;border:1px solid #aaaF9F;background:#fffefa;padding:13px 14px;border-radius:4px;font:16px/1.5 var(--mono);color:var(--ink)}
 .preview{min-height:55px;padding:12px 2px;overflow-x:auto;color:var(--quiet)}
@@ -171,6 +172,8 @@ input[type=text]{width:100%;border:1px solid #aaaF9F;background:#fffefa;padding:
 .reward{color:var(--blue)}
 .chapter-nav,.quiz-xp{display:flex;align-items:center;gap:12px;margin:14px 0}
 .chapter-nav{flex-wrap:wrap}
+.chapter-picker{display:grid;gap:4px;width:min(100%,32rem);margin:14px 0;font:12px var(--mono);color:var(--quiet)}
+.chapter-picker select{width:100%;padding:10px;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--ink);font:15px var(--sans)}
 .chapter-nav button[aria-pressed=true]{background:var(--blue);color:white}
 .chapter-nav button:disabled{opacity:.55}
 .quiz-xp{font:12px var(--mono);color:var(--quiet);justify-content:flex-end}

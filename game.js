@@ -3,7 +3,8 @@ const app=document.getElementById("app"), file=document.getElementById("file"), 
 let screen="menu", player=null, attempt=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
 let selectedChapter=0;
 let packTab="items", drawResult="";
-const chapterTitles=["Essential Integration Formula Sheet","Using the Fundamental Theorem of Calculus"];
+const chapterTitles=Curriculum.titles;
+const chapterOpen=ch=>Curriculum.chapterOpen(player.cleared,ch);
 const paths={
  play:"<path d='m7 4 12 8-12 8z'/>",folder:"<path d='M3 7V5h6l2 3h9v2M3 9h18l-3 10H3z'/>",
  book:"<path d='M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v13'/>",
@@ -34,11 +35,12 @@ function menu(){
 }
 function instructions(){
  return page(`${previous()}<h1>Instruction</h1><div class="prose">
- <section><h2>Practice</h2><p>Choose any unlocked section at the study desk. The five sections of Chapter 0 open at Levels 1–5. Each practice draws one integral from your section. Each win makes harder questions more likely, up to a streak of 10.</p></section>
+ <section><h2>Practice</h2><p>Choose any unlocked section at the study desk. The five sections of Chapter 0 open at Levels 1–5. Each practice draws one question from your section. Each win makes harder questions more likely, up to a streak of 10.</p></section>
  <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
  <section><h2>Definite integrals</h2><p>Enter the value of the integral. For an improper integral that diverges to positive infinity, enter <code>\\infty</code>.</p></section>
- <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. At Level 9, a perfect Chapter 1 challenge earns 300 XP. You can resume a run from the study desk.</p></section>
+ <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. Each perfect chapter challenge opens the next chapter. Clear Chapter 11 to finish the course. You can resume a run from the study desk.</p></section>
  <section><h2>Chapter 1</h2><p>Sections open from Levels 6–10 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
+ <section><h2>Chapters 2–11</h2><p>New sections open one level apart, starting at Level 11. Later sections award more XP per correct answer. Each chapter challenge opens at its final section’s level and a perfect run awards one level’s XP at that level.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyPrimogems.login} Primogems. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyPrimogems.practice} Primogems. Both rewards are added automatically.</p></section>
  <section><h2>Coins and characters</h2><p>Correct answers in practice and challenges earn ${Saves.primogemReward(1)} Primogems at difficulty 1, plus ${Saves.primogemReward(2)-Saves.primogemReward(1)} for each additional difficulty point. Open Draw pool at the study desk and spend ${Saves.drawPrices[1]} Primogems per draw or ${Saves.drawPrices[10]} for ten draws. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your coin collection in Backpack → Coins. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
@@ -58,8 +60,8 @@ function desk(){
  }).join("");
  const c=Curriculum.challenges[selectedChapter], run=player.runs[selectedChapter];
  const challengeLabel=level<c.level?"Unlocks at Level "+c.level:run?`Resume · ${run.index} / ${c.size} answered`:`${c.size} questions · Perfect clear +${c.bonus} XP`;
- const chapterNav=chapterTitles.map((title,ch)=>`<button data-act="chapter-${ch}" class="secondary" aria-pressed="${selectedChapter===ch}" ${ch===1&&!player.cleared[0]?"disabled":""}>Chapter ${ch}</button>`).join("");
- return page(`${previous()}<h1>Study desk</h1><nav class="chapter-nav" aria-label="Chapters">${chapterNav}</nav><div class="dashboard-grid"><section class="study"><span class="meta">Chapter <span class="chapter-number">${selectedChapter}</span></span><h2>${chapterTitles[selectedChapter]}</h2><div class="section-list">${choices}<button class="section-choice" data-act="challenge-${selectedChapter}" ${level<c.level?"disabled":""}>${icon("play")}<span><strong>Chapter challenge${player.cleared[selectedChapter]?" ✓":""}</strong><small>${challengeLabel}</small></span></button></div></section>
+ const chapterNav=chapterTitles.map((title,ch)=>`<option value="${ch}" ${ch===selectedChapter?"selected":""} ${chapterOpen(ch)?"":"disabled"}>Chapter ${ch} · ${title}${player.cleared[ch]?" ✓":chapterOpen(ch)?"":" · Locked"}</option>`).join("");
+ return page(`${previous()}<h1>Study desk</h1><label class="chapter-picker">Chapter<select id="chapter-picker">${chapterNav}</select></label>${player.cleared.at(-1)?`<p class="run-score">Course complete · All 12 chapters cleared</p>`:""}<div class="dashboard-grid"><section class="study"><span class="meta">Chapter <span class="chapter-number">${selectedChapter}</span></span><h2>${chapterTitles[selectedChapter]}</h2><div class="section-list">${choices}<button class="section-choice" data-act="challenge-${selectedChapter}" ${level<c.level?"disabled":""}>${icon("play")}<span><strong>Chapter challenge${player.cleared[selectedChapter]?" ✓":""}</strong><small>${challengeLabel}</small></span></button></div></section>
  <div><section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section>${player.equipped?`<figure class="featured-card">${CharacterCards.portrait(player.equipped)}<figcaption>${player.equipped}</figcaption></figure>`:""}</div></div>
  <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("pool","Draw pool","secondary end")}${button("backpack","Backpack","secondary","bag")}${button("export","Export save","link","disk")}</div>`,false);
@@ -128,7 +130,7 @@ function review(){
  const loot=r.coin?`+1 ${r.coin} · +${r.primogems} Primogems`:"";
  const reward=challenging?[loot,total?"+"+total+" XP":""].filter(Boolean).join(" · "):
    result.correct?`+${total} XP · Difficulty ${difficulty} + Section ${sectionBonus} + Streak ${streak}<br>${loot}`:`${total} XP`;
- const summary=challenging?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${r.done?Curriculum.challenges[r.chapter].size:attempt.number}${r.perfect?" · Perfect clear":""}${r.firstClear && r.chapter===0?" · Chapter 1 unlocked":""}</p>`:"";
+ const summary=challenging?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${r.done?Curriculum.challenges[r.chapter].size:attempt.number}${r.perfect?" · Perfect clear":""}${r.firstClear?(r.chapter+1<chapterTitles.length?" · Chapter "+(r.chapter+1)+" unlocked":" · Course complete"):""}</p>`:"";
  const next=challenging?button("challenge-"+r.chapter,r.done?"Try again":"Next question","primary","arrow"):button("practice-"+question.section,"Next practice","primary","arrow");
  return page(`${previous("desk","Study desk")}${xpLine()}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${reward}${daily}</span></div>${summary}
  <section class="review-question"><h2>Question</h2>${questionPrompt(question)}</section>
@@ -166,11 +168,11 @@ function showAwards({s,awards,previousLevel,value}){
  if(level>previousLevel){
    lines.push(`Level up! Level ${level}`);
    for(const section of Curriculum.sections){
-     if(previousLevel<section.level && section.level<=level && (section.id.startsWith("0.") || s.cleared[0])) lines.push(`Unlocked: § ${section.id} ${section.title}`);
+     if(previousLevel<section.level && section.level<=level && Curriculum.chapterOpen(s.cleared,Curriculum.chapterOf(section.id))) lines.push(`Unlocked: § ${section.id} ${section.title}`);
    }
-   Curriculum.challenges.forEach((c,ch)=>{if(previousLevel<c.level && c.level<=level && (ch===0 || s.cleared[0])) lines.push("Unlocked: Chapter "+ch+" challenge")});
+   Curriculum.challenges.forEach((c,ch)=>{if(previousLevel<c.level && c.level<=level && Curriculum.chapterOpen(s.cleared,ch)) lines.push("Unlocked: Chapter "+ch+" challenge")});
  }
- if(value?.firstClear && value.chapter===0) lines.push("Chapter 1 unlocked");
+ if(value?.firstClear) lines.push(value.chapter+1<chapterTitles.length?"Chapter "+(value.chapter+1)+" unlocked":"Course complete");
  if(awards.length) lines.push(awards.map(task=>`${labels[task]} +${Saves.rewards[task]} XP · +${Saves.dailyPrimogems[task]} Primogems`).join("\n"));
  if(lines.length) flash(lines.join("\n"),level>previousLevel?9000:4000);
 }
@@ -218,11 +220,6 @@ async function action(id){
      const name=id.slice(6);await activeUpdate(s=>Saves.equip(s,name==="none"?null:name));render();return;
    }
  }
- if(id==="chapter-0" || id==="chapter-1"){
-   const ch=Number(id.slice(-1));
-   if(ch===0 || player.cleared[0]){selectedChapter=ch;go("desk")}
-   return;
- }
  if(id.startsWith("challenge-")){
    const tx=await activeUpdate(s=>Saves.beginChallenge(s,Number(id.slice("challenge-".length))));
    attempt=tx.value;question=attempt.question;go("quiz");return;
@@ -247,6 +244,11 @@ async function guarded(fn){
  try{await fn()}catch(err){flash(err.name==="QuotaExceededError" || err.name==="SecurityError"?"Browser storage is unavailable.":err instanceof SyntaxError?"Local save could not be read. Use Load to import a save.":err.message)}
  finally{busy=false}
 }
+app.addEventListener("change",e=>{
+ if(e.target.id!=="chapter-picker" || screen!=="desk")return;
+ const ch=Number(e.target.value);
+ if(chapterOpen(ch)){selectedChapter=ch;render();app.querySelector("#chapter-picker").focus()}
+});
 app.addEventListener("click",e=>{
  const btn=e.target.closest("[data-act]");if(btn)guarded(()=>action(btn.dataset.act));
 });
@@ -297,7 +299,7 @@ window.addEventListener("storage",e=>{
    if(!latest || latest.id!==player.id){go("menu");return}
    player=latest;
    if(screen==="quiz" && latest.activeAttempt!==attempt?.token){go("desk");flash("This practice has ended.");return}
-   if(!player.cleared[0]) selectedChapter=0;
+   if(!chapterOpen(selectedChapter)) selectedChapter=0;
    if(["desk","backpack","pool"].includes(screen))render();else updateXpLine();
  }catch{go("menu")}
 });

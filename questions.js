@@ -174,6 +174,12 @@ const Curriculum = (() => {
     {level:5,size:10,minRank:4,bonus:200},
     {level:9,size:10,minRank:5,bonus:300}
   ];
+  const titles=["Essential Integration Formula Sheet","Using the Fundamental Theorem of Calculus"];
+  const firstLevelCost=100, levelCostGrowth=25;
+  const levelCost=level=>firstLevelCost+(level-1)*levelCostGrowth;
+  const chapterOf=id=>Number(id.split(".")[0]);
+  const chapterOpen=(cleared,ch)=>Number.isInteger(ch) && ch>=0 && ch<titles.length && (ch===0 || cleared[ch-1]);
+  addAdvancedCurriculum({sections,bank,challenges,titles,levelCost});
   function challengePool(chapter){
     return bank.filter(q=>q.section.startsWith(chapter+".") && q.rank>=challenges[chapter].minRank);
   }
@@ -203,5 +209,5 @@ const Curriculum = (() => {
     }
     return choices.at(-1);
   }
-  return {sections,bank,draw,challenges,challengeDeck,challengePool};
+  return {sections,bank,draw,challenges,challengeDeck,challengePool,titles,chapterOf,chapterOpen,firstLevelCost,levelCostGrowth,levelCost};
 })();

@@ -4,7 +4,7 @@ const Formula = (() => {
   const aliases = {asin:"arcsin", acos:"arccos", atan:"arctan", log:"ln", dfrac:"frac", tfrac:"frac"};
   const inverse = {sin:"arcsin", cos:"arccos", tan:"arctan"};
   // Symbols used only by authored lesson text, outside the answer grammar.
-  const lessonSymbol=/^(?:[abcfFghtuvOθ∞][′″‴]?|d[xutvθ])$/;
+  const lessonSymbol=/^(?:[abcfFghknrtuvyOθ∞][′″‴]?|d[xutvθ])$/;
   function parse(source,lesson=false) {
     if (source.length > 350) throw Error("Length");
     const input = source.trim().replace(/^\$(.*)\$$/,"$1").replace(/\\(?:left|right)(?![a-z])/g,"")
@@ -254,5 +254,5 @@ const Formula = (() => {
       });
     }catch{return false}
   }
-  return {parse,correct,correctValue,correctExpression,body,wrap,integral,prose,render:s=>wrap(scalarBody(s))};
+  return {parse,correct,correctValue,correctExpression,body,lessonBody:s=>typeset(s,0,true),wrap,integral,prose,render:s=>wrap(scalarBody(s))};
 })();
