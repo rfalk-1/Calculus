@@ -1,17 +1,18 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const rewards={login:40,practice:60};
+  const saveVersion=9, fusionCost=3;
+  const rewards={login:20,practice:30};
   const dailyCoins={login:2,practice:3};
   const companions=["Kaavi","Ichihime","Yui Yagi"];
   const pools=[{slot:5,petRate:.01},{slot:6,petRate:.02},{slot:7,petRate:.04},{slot:8,petRate:.08}];
-  const firstLevelCost=200, levelCostGrowth=50, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
+  const firstLevelCost=100, levelCostGrowth=25, xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
   const coinIndex=rank=>Math.max(0,rank-2);
   const dayKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
   const daily=date=>({date,completed:false,login:false,practice:false});
   const threshold=n=>n*firstLevelCost+levelCostGrowth*n*(n-1)/2;
   function progress(xp){
-    // Invert the cumulative cost, then check the boundary in integer XP.
+    // Invert the cumulative cost, then check the neighboring level thresholds.
     const base=firstLevelCost-levelCostGrowth/2;
     let completed=Math.floor(2*xp/(Math.sqrt(base*base+2*levelCostGrowth*xp)+base));
     if(threshold(completed)>xp) completed--;
@@ -19,15 +20,15 @@ const Saves = (() => {
     return {level:completed+1,earned:xp-threshold(completed),required:firstLevelCost+completed*levelCostGrowth};
   }
   function fresh(now){
-    return {game:"Calculus",version:7,pets:[],equipped:null,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
+    return {game:"Calculus",version:saveVersion,pets:[],equipped:null,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
       inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
     const validDate=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
       Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
-    if(!s || s.game!=="Calculus" || ![1,2,3,4,5,6,7].includes(s.version) || typeof s.id!=="string" ||
-      !/^[a-f\d-]{36}$/i.test(s.id) || ![s.xp,s.streak,s.attempts].every(count) ||
+    if(!s || s.game!=="Calculus" || !Number.isInteger(s.version) || s.version<1 || s.version>saveVersion || typeof s.id!=="string" ||
+      !/^[a-f\d-]{36}$/i.test(s.id) || ![s.streak,s.attempts].every(count) ||
       s.streak>s.attempts || !(s.lastQuestion===null || Curriculum.bank.some(q=>q.id===s.lastQuestion)) ||
       typeof s.lastLogin!=="string" || !Number.isFinite(Date.parse(s.lastLogin)) ||
       !s.daily || !validDate(s.daily.date) ||
@@ -35,8 +36,11 @@ const Saves = (() => {
       (s.daily.practice && !s.daily.completed)) throw Error("Invalid or unsupported Calculus save.");
     const {game,version,id,xp,streak,attempts,lastQuestion,lastLogin}=s;
     const {date,completed,login,practice}=s.daily;
-    const adjustedXP=version===1 ? xp*2 : xp;
-    if(!count(adjustedXP)) throw Error("Invalid XP in save.");
+    // v1 XP was doubled on import before v8. v8 uses half the v7 cost at every level.
+    // Only v8 stored half points. Round down after scaling to preserve the level.
+    if(typeof xp!=="number" || !(version===8 ? count(2*xp) : count(xp)) ||
+       (version===1 && !count(2*xp))) throw Error("Invalid XP in save.");
+    const adjustedXP=Math.floor(version>=2 && version<8 ? xp/2 : xp);
     let inventory=version>=3 ? s.inventory : items.map(()=>0);
     const activeAttempt=version>=3 ? s.activeAttempt : null;
     const slots=version===3 ? 10 : items.length;
@@ -66,7 +70,7 @@ const Saves = (() => {
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
     const pets=saved.map(p=>companions[roster.indexOf(p)]);
     const equipped=selected===null?null:companions[roster.indexOf(selected)];
-    return {game,version:7,pets,equipped,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
@@ -117,8 +121,8 @@ const Saves = (() => {
   }
   function fuse(s,slot){
     if(!Number.isInteger(slot) || slot<0 || slot>=5) throw Error("Fusion ends at Coin-A.");
-    if(s.inventory[slot]<5) throw Error("Fusion requires five matching coins.");
-    s.inventory[slot]-=5;
+    if(s.inventory[slot]<fusionCost) throw Error("Fusion requires "+fusionCost+" matching coins.");
+    s.inventory[slot]-=fusionCost;
     s.inventory[slot+1]++;
     return items[slot+1].name;
   }
@@ -200,5 +204,5 @@ const Saves = (() => {
     if(correct) s.inventory[slot]++;
     return {difficulty,streak,sectionBonus,total,coin:correct ? items[slot].name : null};
   }
-  return {key,dayKey,progress,rewards,dailyCoins,companions,pools,drawOdds,drawPool,equip,fuse,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyCoins,companions,pools,drawOdds,drawPool,equip,fuse,fusionCost,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

@@ -40,7 +40,7 @@ function instructions(){
  <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. At Level 9, a perfect Chapter 1 challenge earns 300 XP. You can resume a run from the study desk.</p></section>
  <section><h2>Chapter 1</h2><p>Sections open from Levels 5–9 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyCoins.login} Coin-F. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyCoins.practice} Coin-F. Both rewards are added automatically.</p></section>
- <section><h2>Coins and characters</h2><p>In the Backpack, fuse five identical coins into one coin of the next quality, up to A. Spend one matching coin in a pool to receive a coin or unlock a character. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
+ <section><h2>Coins and characters</h2><p>In the Backpack, fuse ${Saves.fusionCost} identical coins into one coin of the next quality, up to A. Spend one matching coin in a pool to receive a coin or unlock a character. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your collection in the Backpack. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
  <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
  <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
@@ -73,7 +73,7 @@ function coinShelf(){
  const collected=player.inventory.filter(count=>count>0).length;
  const rows=Saves.items.map(({name,quality},index)=>{
    const count=player.inventory[index];
-   const fuse=index<5?`<button class="row-fuse" data-act="fuse-${index}" ${count<5?"disabled":""}>5 → 1 ${Saves.items[index+1].name}</button>`:"";
+   const fuse=index<5?`<button class="row-fuse" data-act="fuse-${index}" ${count<Saves.fusionCost?"disabled":""}>${Saves.fusionCost} → 1 ${Saves.items[index+1].name}</button>`:"";
    return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong>${fuse}</div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
  }).join("");
  return `<p class="meta">${collected} / ${Saves.items.length} held</p><ul class="collection">${rows}</ul>`;
