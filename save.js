@@ -1,6 +1,7 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=9, fusionCost=3;
+  const saveVersion=10, drawCost=160;
+  const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
   const dailyCoins={login:2,practice:3};
   const companions=["Kaavi","Ichihime","Yui Yagi"];
@@ -21,7 +22,7 @@ const Saves = (() => {
   }
   function fresh(now){
     return {game:"Calculus",version:saveVersion,pets:[],equipped:null,cleared:[false,false],runs:[null,null],id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
-      inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
+      primogems:0,inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
@@ -41,6 +42,8 @@ const Saves = (() => {
     if(typeof xp!=="number" || !(version===8 ? count(2*xp) : count(xp)) ||
        (version===1 && !count(2*xp))) throw Error("Invalid XP in save.");
     const adjustedXP=Math.floor(version>=2 && version<8 ? xp/2 : xp);
+    const primogems=version<10 ? 0 : s.primogems;
+    if(!count(primogems)) throw Error("Invalid Primogem balance.");
     let inventory=version>=3 ? s.inventory : items.map(()=>0);
     const activeAttempt=version>=3 ? s.activeAttempt : null;
     const slots=version===3 ? 10 : items.length;
@@ -70,7 +73,7 @@ const Saves = (() => {
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
     const pets=saved.map(p=>companions[roster.indexOf(p)]);
     const equipped=selected===null?null:companions[roster.indexOf(selected)];
-    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    return {game,version:saveVersion,pets,equipped,id,xp:adjustedXP,primogems,streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
@@ -119,13 +122,6 @@ const Saves = (() => {
     s.inventory[0]+=dailyCoins[task];
     return true;
   }
-  function fuse(s,slot){
-    if(!Number.isInteger(slot) || slot<0 || slot>=5) throw Error("Fusion ends at Coin-A.");
-    if(s.inventory[slot]<fusionCost) throw Error("Fusion requires "+fusionCost+" matching coins.");
-    s.inventory[slot]-=fusionCost;
-    s.inventory[slot+1]++;
-    return items[slot+1].name;
-  }
   function drawOdds(s,slot){
     const pool=pools.find(p=>p.slot===slot);
     if(!pool) throw Error("Unknown pool.");
@@ -135,15 +131,21 @@ const Saves = (() => {
     const coins=items.slice(0,slot+1).map((item,i)=>({coin:i,name:item.name,chance:(1-petRate)*2**(slot-i)/weights}));
     return coins.concat(missing.map(pet=>({pet,name:pet,chance:petRate/missing.length})));
   }
-  function drawPool(s,slot){
-    const odds=drawOdds(s,slot);
-    if(s.inventory[slot]<1) throw Error("One matching coin is required.");
-    let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
-    const prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
-    s.inventory[slot]--;
-    if(prize.pet) s.pets.push(prize.pet);
-    else s.inventory[prize.coin]++;
-    return prize;
+  function drawPool(s,slot,count){
+    if(count!==1 && count!==10) throw Error("Choose one or ten draws.");
+    const cost=count*drawCost;
+    if(s.primogems<cost) throw Error("Not enough Primogems.");
+    const prizes=[];
+    for(let i=0;i<count;i++){
+      const odds=drawOdds(s,slot);
+      let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
+      const prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
+      if(prize.pet) s.pets.push(prize.pet);
+      else s.inventory[prize.coin]++;
+      prizes.push(prize);
+    }
+    s.primogems-=cost;
+    return prizes;
   }
   function equip(s,pet){
     if(pet!==null && !s.pets.includes(pet)) throw Error("Draw this character to unlock the card.");
@@ -177,21 +179,27 @@ const Saves = (() => {
     const {chapter,question}=attempt, run=s.runs[chapter], config=Curriculum.challenges[chapter];
     if(!run || run.ids[run.index]!==question.id) throw Error("This challenge question has ended.");
     run.index++;
-    const slot=coinIndex(question.rank);
-    if(correct){run.score++;s.inventory[slot]++}
+    if(correct) run.score++;
     const done=run.index===config.size, perfect=done && run.score===config.size;
     const total=perfect?config.bonus:0;
     const firstClear=perfect && !s.cleared[chapter];
     if(perfect){s.cleared[chapter]=true;s.xp+=total}
     if(done) s.runs[chapter]=null;
-    return {chapter,done,score:run.score,perfect,firstClear,total,coin:correct?items[slot].name:null};
+    return {chapter,done,score:run.score,perfect,firstClear,total};
   }
   function finish(s,attempt,correct,now){
     if(s.activeAttempt!==attempt.token) throw Error("This practice has ended. Return to the study desk.");
     const q=attempt.question;
     s.activeAttempt=null;
     s.attempts++;
-    if(attempt.chapter!==undefined) return finishChallenge(s,attempt,correct);
+    const reward=attempt.chapter!==undefined ? finishChallenge(s,attempt,correct) : finishPractice(s,attempt,correct,now);
+    const slot=coinIndex(q.rank);
+    const primogems=correct ? primogemReward(q.rank) : 0;
+    if(correct){s.inventory[slot]++;s.primogems+=primogems}
+    return {...reward,primogems,coin:correct ? items[slot].name : null};
+  }
+  function finishPractice(s,attempt,correct,now){
+    const q=attempt.question;
     s.streak=correct?attempt.priorStreak+1:0;
     if(s.daily.date===dayKey(now)) s.daily.completed=true;
     const difficulty=correct ? q.rank*xpPerDifficulty : 0;
@@ -200,9 +208,7 @@ const Saves = (() => {
     const penalty=correct ? 0 : Math.min(wrongCost,progress(s.xp).earned);
     const total=difficulty+streak+sectionBonus-penalty;
     s.xp+=total;
-    const slot=coinIndex(q.rank);
-    if(correct) s.inventory[slot]++;
-    return {difficulty,streak,sectionBonus,total,coin:correct ? items[slot].name : null};
+    return {difficulty,streak,sectionBonus,total};
   }
-  return {key,dayKey,progress,rewards,dailyCoins,companions,pools,drawOdds,drawPool,equip,fuse,fusionCost,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
+  return {key,dayKey,progress,rewards,dailyCoins,companions,pools,drawOdds,drawPool,drawCost,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,abandon,finish};
 })();

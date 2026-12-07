@@ -16,12 +16,19 @@ const CharacterCards = (() => {
     dialog.querySelector(".reveal-action").textContent="Continue";
     dialog.querySelector(".reveal-caption").removeAttribute("aria-hidden");
   }
-  function show(prize){
-    if(dialog.open) return;
+  function card(prize){
     const art=prize.pet?portrait(prize.pet):`<div class="draw-medal"><span>${Saves.items[prize.coin].quality}</span></div>`;
+    return `<div class="reveal-card" aria-hidden="true"><div class="card-back"><span>∫</span></div><div class="card-face">${art}</div></div>`;
+  }
+  function show(prizes){
+    if(dialog.open) return;
+    const batch=prizes.length>1, first=prizes[0];
+    dialog.classList.toggle("batch",batch);
     dialog.dataset.phase="opening";
-    dialog.innerHTML=`<div class="reveal-stage" aria-hidden="true"><div class="reveal-ring"></div><div class="reveal-card"><div class="card-back"><span>∫</span></div><div class="card-face">${art}</div></div></div>
-      <div class="reveal-caption" aria-live="polite" aria-hidden="true"><small>${prize.pet?"Character unlocked":"Coin received"}</small><h2>${prize.name}</h2></div>
+    const stage=batch?`<ol class="batch-cards">${prizes.map(p=>`<li>${card(p)}<span>${p.name}</span></li>`).join("")}</ol>`:
+      `<div class="reveal-stage" aria-hidden="true"><div class="reveal-ring"></div>${card(first)}</div>`;
+    dialog.innerHTML=`${stage}
+      <div class="reveal-caption" aria-live="polite" aria-hidden="true">${batch?"<h2>Ten-draw results</h2>":`<small>${first.pet?"Character unlocked":"Coin received"}</small><h2>${first.name}</h2>`}</div>
       <button type="button" class="secondary reveal-action" autofocus>Skip</button>`;
     dialog.showModal();
     if(matchMedia("(prefers-reduced-motion: reduce)").matches) reveal();

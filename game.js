@@ -38,9 +38,9 @@ function instructions(){
  <section><h2>Answers</h2><p>Enter a LaTeX antiderivative in <i>x</i> and include the arbitrary constant <i>C</i>. For example, type <code>\\frac{x^2}{2}+C</code> or <code>\\ln|x|+C</code>. Submit once to see the verdict and the worked solution.</p></section>
  <section><h2>Definite integrals</h2><p>Enter the value of the integral. For an improper integral that diverges to positive infinity, enter <code>\\infty</code>.</p></section>
  <section><h2>Chapter challenges</h2><p>At Level 5, take the ten-question Chapter 0 challenge. Each correct answer earns a coin. A perfect run earns 200 XP and opens Chapter 1. At Level 9, a perfect Chapter 1 challenge earns 300 XP. You can resume a run from the study desk.</p></section>
- <section><h2>Chapter 1</h2><p>Sections open from Levels 5–9 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
+ <section><h2>Chapter 1</h2><p>Sections open from Levels 6–10 after the Chapter 0 clear. For derivatives and recovered functions, enter an expression in x. For limits, areas and critical point coordinates, enter a value.</p></section>
  <section><h2>Daily tasks</h2><p>Each local day, login earns ${Saves.rewards.login} XP and ${Saves.dailyCoins.login} Coin-F. Your first regular practice earns ${Saves.rewards.practice} XP and ${Saves.dailyCoins.practice} Coin-F. Both rewards are added automatically.</p></section>
- <section><h2>Coins and characters</h2><p>In the Backpack, fuse ${Saves.fusionCost} identical coins into one coin of the next quality, up to A. Spend one matching coin in a pool to receive a coin or unlock a character. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
+ <section><h2>Coins and characters</h2><p>Correct answers in practice and challenges earn ${Saves.primogemReward(1)} Primogems at difficulty 1, plus ${Saves.primogemReward(2)-Saves.primogemReward(1)} for each additional difficulty point. In Backpack → Pools, spend ${Saves.drawCost} Primogems per draw or ${10*Saves.drawCost} for ten draws. Choose a collected card to display at your study desk. Chapter 1 challenges include difficulty 8–10 questions for the top three coins.</p></section>
  <section><h2>Practice rewards</h2><p>A correct answer earns ${Saves.xpPerDifficulty} XP per difficulty point and one collectible matching the difficulty. Find your collection in the Backpack. From the second consecutive win, each win adds 1 to the streak bonus, up to ${Saves.maxStreakBonus} XP per answer. A wrong answer or leaving an unfinished question ends the streak.</p></section>
  <section><h2>Section XP</h2><p>Each section lists its extra XP per correct answer. A wrong answer costs up to ${Saves.wrongCost} XP, down to the start of your current level.</p></section>
  <section><h2>Levels</h2><p>Reaching Level 2 costs ${Saves.firstLevelCost} XP. Each following level costs ${Saves.levelCostGrowth} XP more than the previous one.</p></section>
@@ -73,19 +73,18 @@ function coinShelf(){
  const collected=player.inventory.filter(count=>count>0).length;
  const rows=Saves.items.map(({name,quality},index)=>{
    const count=player.inventory[index];
-   const fuse=index<5?`<button class="row-fuse" data-act="fuse-${index}" ${count<Saves.fusionCost?"disabled":""}>${Saves.fusionCost} → 1 ${Saves.items[index+1].name}</button>`:"";
-   return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong>${fuse}</div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
+   return `<li class="item-slot ${count?"owned":""}"><div><small>Quality ${quality}</small><strong>${name}</strong></div><span aria-label="Quantity ${count}">× ${count}</span></li>`;
  }).join("");
- return `<p class="meta">${collected} / ${Saves.items.length} held</p><ul class="collection">${rows}</ul>`;
+ return `<p class="meta">${player.primogems} Primogems · ${collected} / ${Saves.items.length} held</p><ul class="collection">${rows}</ul>`;
 }
 function poolView(){
  const tabs=Saves.pools.map(({slot})=>`<button class="secondary" data-act="pool-${slot}" aria-pressed="${slot===poolSlot}">${Saves.items[slot].quality}</button>`).join("");
- const item=Saves.items[poolSlot], held=player.inventory[poolSlot];
+ const item=Saves.items[poolSlot], held=player.primogems;
  const odds=Saves.drawOdds(player,poolSlot);
  const rows=odds.map(o=>`<li><span>${o.name}</span><span>${(100*o.chance).toFixed(2)}%</span></li>`).join("");
  const petChance=Math.round(odds.reduce((sum,o)=>sum+(o.pet?o.chance:0),0)*100);
- return `<section class="box"><h2>${item.quality} pool</h2><nav class="chapter-nav" aria-label="Pool quality">${tabs}</nav><p>1 ${item.name} per draw · ${held} held · ${petChance}% character chance</p>
- <button class="primary" data-act="draw-${poolSlot}" ${held<1?"disabled":""}>Draw for 1 ${item.name}</button>
+ return `<section class="box"><h2>${item.quality} pool</h2><nav class="chapter-nav" aria-label="Pool quality">${tabs}</nav><p>${held} Primogems · ${petChance}% character chance</p>
+ <div class="actions">${[1,10].map(count=>`<button class="primary" data-act="draw-${count}" ${held<count*Saves.drawCost?"disabled":""}>Draw ×${count} · ${count*Saves.drawCost} Primogems</button>`).join("")}</div>
  <p class="draw-result" role="status">${drawResult}</p><details><summary>Drop rates</summary><ul class="odds">${rows}</ul></details></section>`;
 }
 function companionView(){
@@ -123,8 +122,9 @@ function review(){
  const {difficulty,streak,sectionBonus,total}=result.reward;
  const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP · +${Saves.dailyCoins[task]} Coin-F`).join("");
  const r=result.reward, challenging=r.chapter!==undefined;
- const reward=challenging?[r.coin?"+1 "+r.coin:"",total?"+"+total+" XP":""].filter(Boolean).join(" · "):
-   result.correct?`+${total} XP · Difficulty ${difficulty} + Section ${sectionBonus} + Streak ${streak}<br>+1 ${r.coin}`:`${total} XP`;
+ const loot=r.coin?`+1 ${r.coin} · +${r.primogems} Primogems`:"";
+ const reward=challenging?[loot,total?"+"+total+" XP":""].filter(Boolean).join(" · "):
+   result.correct?`+${total} XP · Difficulty ${difficulty} + Section ${sectionBonus} + Streak ${streak}<br>${loot}`:`${total} XP`;
  const summary=challenging?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${r.done?Curriculum.challenges[r.chapter].size:attempt.number}${r.perfect?" · Perfect clear":""}${r.firstClear && r.chapter===0?" · Chapter 1 unlocked":""}</p>`:"";
  const next=challenging?button("challenge-"+r.chapter,r.done?"Try again":"Next question","primary","arrow"):button("practice-"+question.section,"Next practice","primary","arrow");
  return page(`${previous("desk","Study desk")}${xpLine()}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${reward}${daily}</span></div>${summary}
@@ -199,13 +199,12 @@ async function action(id){
  if(screen==="backpack"){
    if(id.startsWith("pack-")){packTab=id.slice(5);drawResult="";render();return}
    if(id.startsWith("pool-")){poolSlot=Number(id.slice(5));drawResult="";render();return}
-   if(id.startsWith("fuse-")){
-     const tx=await activeUpdate(s=>Saves.fuse(s,Number(id.slice(5))));
-     render();flash("Fused +1 "+tx.value);return;
-   }
    if(id.startsWith("draw-")){
-     const {value}=await activeUpdate(s=>Saves.drawPool(s,Number(id.slice(5))));
-     drawResult=value.pet?`Character unlocked · ${value.pet}`:`Received +1 ${value.name}`;render();CharacterCards.show(value);return;
+     const {value:prizes}=await activeUpdate(s=>Saves.drawPool(s,poolSlot,Number(id.slice(5))));
+     const counts=new Map();
+     for(const prize of prizes) counts.set(prize.name,(counts.get(prize.name)||0)+1);
+     drawResult=Array.from(counts,([name,count])=>name+" ×"+count).join(" · ");
+     render();CharacterCards.show(prizes);return;
    }
    if(id.startsWith("equip-")){
      const name=id.slice(6);await activeUpdate(s=>Saves.equip(s,name==="none"?null:name));render();return;
