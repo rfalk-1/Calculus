@@ -1,7 +1,7 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
   const saveVersion=14, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
-  const gifts=[{name:"Blue Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
+  const gifts=[{name:"Rare Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
   const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
   const dailyPrimogems={login:30,practice:50};

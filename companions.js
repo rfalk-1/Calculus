@@ -6,7 +6,7 @@ const CharacterCards = (() => {
   };
   function portrait(name){
     const art=catalogue[name];
-    return `<div class="character-art" style="--card-color:${art.color};--card-gold:${art.gold}"><img src="./characters/${art.image}.webp" alt="${name}" draggable="false"></div>`;
+    return `<div class="character-art art-${art.image}" style="--card-color:${art.color};--card-gold:${art.gold}"><img src="./characters/${art.image}.webp" alt="${name}" draggable="false"></div>`;
   }
   const dialog=document.getElementById("draw-reveal");
   let timer;

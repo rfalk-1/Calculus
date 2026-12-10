@@ -114,6 +114,9 @@ h1,h2,h3{font-family:var(--serif);font-weight:400}
 .batch-cards .reveal-card{height:auto;width:100%;margin-bottom:4px}
 .batch-cards .card-back span{font-size:clamp(15px,4vw,26px)}
 .batch-cards .character-art img{padding:2px}
+/* Kei's face sits 32% across the artwork. Anchor it to the card center at any width. */
+.character-art.art-kei img{position:absolute;left:50%;bottom:0;transform:translateX(-32%);height:calc(100% - 12px);width:auto;max-width:none;padding:0}
+.batch-cards .art-kei img{height:calc(100% - 4px);bottom:2px}
 #draw-reveal[data-phase=opening] .batch-cards li>span{visibility:hidden}
 .reveal-stage{height:min(310px,46svh);position:relative;display:grid;place-items:center;perspective:900px}
 .reveal-ring{position:absolute;height:85%;aspect-ratio:1;border:1px dashed #d8c38b99;border-radius:50%;transform:rotate(-24deg)}
