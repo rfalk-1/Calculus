@@ -193,7 +193,7 @@ const Formula = (() => {
       if(trigFunctions.has(a[0]) && b[0]==="num" && Number.isInteger(b[1]) && b[1]>0)
         s=functionMarkup(a[0],a[1],b);
       else {
-        const base=trigFunctions.has(a[0]) ? fence(markup(a)) : markup(a,5);
+        const base=a[0]==="/" || trigFunctions.has(a[0]) ? fence(markup(a)) : markup(a,5);
         s="<msup>"+base+markup(b)+"</msup>";
       }
     }
