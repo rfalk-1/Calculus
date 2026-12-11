@@ -1,0 +1,136 @@
+/* Final RC, December 2026. The clock boundaries are absolute Beijing times. */
+const FinalRC = (() => {
+  const opens=Date.parse("2026-12-11T21:00:00+08:00");
+  const ends=Date.parse("2026-12-15T21:00:00+08:00");
+  const size=3, gems=60, gain=3, loss=1;
+  const phase=(now=Date.now())=>now<opens?"upcoming":now<ends?"live":"past";
+  const bank=[];
+  const M=Formula, integral=(f,a,b)=>M.wrap(M.integral(f,[a,b]));
+  const sum=(term,start=1)=>M.wrap('<munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>'+start+'</mn></mrow><mo>∞</mo></munderover>'+M.lessonBody(term));
+  const model=(...lines)=>lines.map(line=>M.prose("$"+line+"$")).join("<br>");
+  function add(id,section,rank,task,prompt,answer,...work){
+    bank.push({id,section,rank,task,prompt,answer,kind:"scalar",
+      steps:[...work.map(line=>[line,""]),["The requested value is",M.render(answer)]]});
+  }
+  const cheb="Chebyshev binomial integrals";
+  add("integer-power",cheb,8,"Evaluate the improper integral.",integral("1/(sqrt(x)*(1+x)^2)","0","1"),"1/2+pi/4",
+    "The binomial power is the integer −2. Set $x=t^2$ to remove the fractional power. The new integrand is $2/(1+t^2)^2$ on the unit interval.",
+    "It splits into the derivative of $t/(1+t^2)$ plus $1/(1+t^2)$. Evaluate $t/(1+t^2)+arctan(t)$ at one and zero.");
+  add("integer-ratio",cheb,9,"Evaluate using a binomial substitution.",integral("x^5/(1+x^3)^(1/3)","0","7^(1/3)"),"47/10",
+    "The ratio $(5+1)/3=2$ is integral. Set $u=(1+x^3)^(1/3)$, so $x^3=u^3-1$ and $x^2 dx=u^2 du$.",
+    "The transformed integrand is $u^4-u$ from 1 to 2. Subtract the endpoint values of $u^5/5-u^2/2$.");
+  add("integer-sum",cheb,10,"Evaluate the convergent improper integral.",integral("(1+x^3)^(1/3)/x^5","1","\\infty"),"(2^(4/3)-1)/4",
+    "The ratio is $-4/3$ and adding the binomial power gives $-1$. Set $t=(1+x^(-3))^(1/3)$.",
+    "On the positive axis the integrand is $t/x^4$, and $t^2 dt=-dx/x^4$. Integrate $-t^3$ from $2^(1/3)$ to 1.");
+  add("sequence-limit","Sequence limits",9,"Find the limit as n tends to infinity.",model("n^2*((1+1/n)^n/e-1+1/(2n))"),"11/24",
+    "Expand the logarithm to get $n*ln(1+1/n)=1-1/(2n)+1/(3n^2)+O(1/n^3)$.",
+    "Exponentiating after subtracting 1 adds a quadratic term $1/(8n^2)$. The constant and first-order terms cancel, leaving $1/3+1/8$.");
+  add("iteration","Recursive sequences",8,"Starting at zero, iterate the map below. Find the limit of the ratio of the new error to the old error, measured from the positive fixed point.",model("f(x)=sqrt(6+x)"),"1/6",
+    "The fixed points of the squared equation are 3 and −2. From zero the iterates increase and stay below 3, since $x<sqrt(6+x)<3$ for $0≤x<3$. Their limit is 3.",
+    "Rationalization gives $(3-f(x))/(3-x)=1/(3+sqrt(6+x))$. Take the limit as $x$ tends to 3.");
+  add("log-tail","Integral test",9,"Let the tail start just after N for the series below. Find its limit after multiplication by ln(N).",sum("1/(n*ln(n)^2)",2),"1",
+    "The terms decrease. The tail is trapped between the integrals of $1/(x*ln(x)^2)$ starting at N + 1 and at N, both ending at infinity.",
+    "Those integrals are the reciprocals of the logarithms of their lower limits. Multiplication by ln(N) makes both bounds approach 1.");
+  add("absolute","Absolute convergence",9,"How many integers k from 1 through 10 give conditional convergence?",sum("(-1)^n*n^(1/2)/(n+1)^(k/4)"),"4",
+    "The magnitudes are asymptotic to $n^(1/2-k/4)$. They tend to zero and eventually decrease for $k>2$ (differentiate the logarithm of the magnitude).",
+    "Absolute convergence requires $1/2-k/4<-1$, or $k>6$. Conditional convergence therefore occurs at 3, 4, 5 and 6.");
+  add("root","Root test and endpoints",9,"Find the sum of the integer x-values for which the series converges.",sum("((x-3)*n/(2n+1))^n"),"9",
+    "The nth root of the magnitude tends to $|x-3|/2$. The open interval is $1<x<5$.",
+    "At either endpoint the magnitudes are $(1+1/(2n))^(-n)$ and tend to $e^(-1/2)$, so the terms fail to vanish. Sum the integers 2, 3 and 4.");
+  add("radius","Lacunary power series",9,"Find the radius of convergence about 2.",sum("n^2*(x-2)^(3n)/(4^n*(n+1))"),"4^(1/3)",
+    "The ratio of consecutive absolute terms tends to $|x-2|^3/4$. Convergence inside the radius requires this limit to be below one.",
+    "Taking the cube root gives the distance from the center to either boundary.");
+  add("endpoints","Intervals of convergence",9,"Find the sum of all integer x-values in the interval of convergence.",sum("(x+2)^n/(3^n*sqrt(n))"),"-15",
+    "The ratio test gives $|x+2|<3$, with endpoints −5 and 1. At −5 the alternating series converges. At 1 the positive series diverges by the power test.",
+    "The interval includes −5 and excludes 1. Add the integers from −5 through 0.");
+  add("telescoping","Series sums",8,"Evaluate the infinite sum.",sum("1/(n*(n+1)*(n+2))"),"1/4",
+    "Write each term as half the difference between $1/(n*(n+1))$ and $1/((n+1)*(n+2))$.",
+    "All interior pairs cancel. The first fraction is $1/2$, and the final fraction tends to zero.");
+  add("series-sum","Differentiating power series",9,"Evaluate the infinite sum.",sum("n^3/3^n"),"33/8",
+    "Start with the geometric sum $1/(1-x)$ for $|x|<1$. Applying the operator that differentiates and then multiplies by x inserts a factor of n in every term.",
+    "After one application the result is $x/(1-x)^2$, after two it is $x*(1+x)/(1-x)^3$, and after three it is $x*(1+4x+x^2)/(1-x)^4$. Substitute $x=1/3$.");
+  add("taylor","Taylor coefficients",9,"Find the coefficient of the twelfth power in the Maclaurin expansion.",model("f(x)=ln(1+x^2)/(1-x^2)"),"37/60",
+    "The logarithm has coefficient $(-1)^(k+1)/k$ at degree $2k$ for positive k. The geometric factor has coefficient one at each nonnegative even degree.",
+    "At degree twelve the convolution gives $1-1/2+1/3-1/4+1/5-1/6=37/60$.");
+  add("integrated-series","Integrating power series",9,"Find the coefficient of the twenty-second power in the Maclaurin expansion of this integral.",M.wrap(M.integral("arctan(x^2)/x",["0","x"],"t")),"-1/242",
+    "The integrand has a removable singularity at zero. The arctangent expansion gives powers of t of degree $4k+1$ after division by t.",
+    "Integration from zero produces only degrees $4k+2$. Degree 22 requires $k=5$. Its coefficient is $(-1)^5/(11*22)$.");
+  add("resonance","Resonant differential equations",10,"The solution and its first derivative vanish at zero. Find the value of y at π.",model("y″+4y′+5y=e^(-2x)*sin(x)"),"pi*e^(-2*pi)/2",
+    "Set $y=e^(-2x)*u$. Substitution gives $u″+u=sin(x)$ with zero initial position and velocity.",
+    "A resonant particular solution is $-x*cos(x)/2$. Adding $sin(x)/2$ enforces the initial derivative. Evaluate at π and restore the exponential.");
+  add("mixed-forcing","Forced differential equations",10,"Find the coefficient of the cosine term in the steady periodic response.",model("y″+2y′+5y=3*cos(2x)+sin(2x)"),"-1/17",
+    "Use a cosine coefficient a and a sine coefficient b at frequency 2. Matching the cosine and sine terms gives $a+4b=3$ and $b-4a=1$.",
+    "Substitute $b=1+4a$ into the first equation. The homogeneous response decays, so the periodic coefficient is $-1/17$.");
+  add("loop","Parametric loops",9,"Find the area enclosed by the loop.",model("x=t^2","y=t^3-4t"),"256/15",
+    "The loop meets itself at $t=-2$ and $t=2$. For $0≤x≤4$ its upper and lower branches have heights of opposite sign and magnitude $sqrt(x)*(4-x)$.",
+    "Integrate $2sqrt(x)*(4-x)$ from 0 to 4. Its primitive is $16x^(3/2)/3-4x^(5/2)/5$.");
+  add("second","Parametric differentiation",8,"Find the second derivative of y with respect to x on the branch $t>1$ where $x=5/2$.",model("x=t+1/t","y=t^3-3t"),"16",
+    "Solving $t+1/t=5/2$ on this branch gives $t=2$. Dividing the derivatives simplifies the slope to $3t^2$.",
+    "The derivative of the slope divided by the derivative of x is $6t/(1-1/t^2)$. At 2 this is 16.");
+  add("polar-lens","Polar intersections",9,"Find the area common to the interiors of these two circles.",model("r=4*cos(θ)","r=4*sin(θ)"),"2*pi-4",
+    "Their common region lies in the first quadrant. They meet away from the origin at $θ=pi/4$. The smaller radius is the sine curve before this angle and the cosine curve after it.",
+    "Symmetry reduces the area to the integral of $16*sin(θ)^2$ from 0 to π/4. Use the double-angle identity.");
+  add("polar-length","Polar arc length",9,"Find the length of the full cardioid, traced once.",model("r=3*(1-sin(θ))","0≤θ≤2*pi"),"24",
+    "The polar speed is $3sqrt(2-2sin(θ))=6|sin(θ/2-pi/4)|$. Its sign inside the absolute value changes at π/2.",
+    "With $u=θ/2-pi/4$, the integral becomes 12 times the integral of the absolute sine over a full period of its absolute value. That integral is 2.");
+  add("polar-tangent","Polar tangents",8,"Find the Cartesian slope at the indicated angle.",model("r=2+cos(2θ)","θ=pi/4"),"0",
+    "Differentiate $x=r*cos(θ)$ and $y=r*sin(θ)$. At π/4 the radius is 2 and its derivative is −2.",
+    "The y derivative vanishes while the x derivative is $-2sqrt(2)$. Their ratio is zero.");
+  add("cross-section","Volumes by cross-sections",8,"The base lies between these curves. Each cross-section perpendicular to the x-axis is an equilateral triangle whose side spans the base. Find the volume.",model("y=x^2","y=2-x^2"),"16*sqrt(3)/15",
+    "The curves meet at $x=-1$ and $x=1$. The side length is $2-2x^2$, giving triangular area $sqrt(3)*(1-x^2)^2$.",
+    "By evenness the volume is $2sqrt(3)*(1-2/3+1/5)$.");
+  add("param-surface","Parametric surface area",9,"Revolve the arc about the x-axis. Find the surface area.",model("x=4t^3/3","y=t^2","0≤t≤1"),"pi/8*(2*(5^(5/2)-1)/5-2*(5^(3/2)-1)/3)",
+    "The speed is $2t*sqrt(1+4t^2)$. Multiply by the circumference $2*pi*t^2$ and integrate over the parameter.",
+    "With $u=1+4t^2$, use $t^3 dt=(u-1)du/32$. Integrate $pi*(u^(3/2)-u^(1/2))/8$ from 1 to 5.");
+  add("reciprocal","Reciprocal substitutions",9,"Evaluate by pairing reciprocal arguments.",integral("(1+x^2)/(1+x^4)","1/2","2"),"sqrt(2)*arctan(3/(2*sqrt(2)))",
+    "Divide numerator and denominator by the square of x. For $u=x-1/x$, the numerator becomes the derivative $1+1/x^2$ and the denominator becomes $u^2+2$.",
+    "The limits are −3/2 and 3/2. Use evenness and the arctangent primitive.");
+  add("gaussian","Gaussian moments",9,"Given that the integral of the Gaussian on the positive half-line is $sqrt(pi)/2$ for $e^(-x^2)$, evaluate the moment.",integral("x^4*e^(-4x^2)","0","\\infty"),"3*sqrt(pi)/256",
+    "Set $u=2x$. This gives a factor of $1/32$ times the fourth moment of the unit Gaussian.",
+    "Integration by parts, integrating the factor $u*e^(-u^2)$, reduces the fourth moment to 3/2 times the second, and the second to 1/2 times the zeroth. The boundary terms vanish.");
+  add("hyperbolic","Hyperbolic substitution",9,"Use a hyperbolic substitution to evaluate the integral.",integral("x^2/sqrt(1+x^2)","0","sqrt(3)"),"sqrt(3)-ln(2+sqrt(3))/2",
+    "Set x equal to the hyperbolic sine of t. Its derivative is the hyperbolic cosine, which cancels the radical. The upper limit becomes $ln(2+sqrt(3))$.",
+    "The square of the hyperbolic sine is $(e^(2t)+e^(-2t)-2)/4$. Its primitive is $(e^(2t)-e^(-2t))/8-t/2$. Substituting both limits gives the value below.");
+  add("cube-ratio",cheb,9,"Evaluate by rationalizing the binomial.",integral("x^3/(1+x^2)^(2/3)","0","sqrt(7)"),"33/8",
+    "Set $u=(1+x^2)^(1/3)$, so $x^2=u^3-1$ and $2x dx=3u^2 du$. The limits become 1 and 2.",
+    "Integrate $3*(u^3-1)/2$ between these limits to obtain $3*(15/4-1)/2$.");
+  add("repeated-root","Repeated-root resonance",9,"The solution and its first derivative vanish at zero. Find y at 1.",model("y″-4y′+4y=x*e^(2x)"),"e^2/6",
+    "Writing $y=e^(2x)*u$ reduces the equation to $u″=x$. The initial conditions give zero for u and its derivative at zero.",
+    "Integrate twice to get $u=x^3/6$. Restore the exponential and evaluate at one.");
+  add("dual-forcing","Superposition",10,"The solution and its first derivative vanish at zero. Find y at π.",model("y″+y=cos(x)+cos(2x)"),"-2/3",
+    "The resonant term gives $x*sin(x)/2$. A particular solution for the other term is $-cos(2x)/3$.",
+    "Their sum has initial value −1/3 and zero derivative. Add $cos(x)/3$ and evaluate at π.");
+  add("log-kernel","Rationalizing radicals",9,"Evaluate the improper integral.",integral("1/(sqrt(x)*(1+sqrt(x))*(2+sqrt(x)))","0","4"),"2*ln(3/2)",
+    "Set $u=sqrt(x)$. The new limits are 0 and 2, and the integrand is $2/((u+1)*(u+2))$.",
+    "Integrate $2/(u+1)-2/(u+2)$ to obtain $2ln((u+1)/(u+2))$. Take the difference of its endpoint values.");
+  add("polar-offset","Polar conversion and area",9,"Convert the circle to polar form. Find the area inside both it and the unit disk.",model("x^2+y^2=2x"),"2*pi/3-sqrt(3)/2",
+    "The given circle has polar radius $2cos(θ)$. It meets the unit circle at angles ±π/3. The overlap is symmetric about the x-axis.",
+    "Integrate 1 from zero to π/3 and $4cos(θ)^2$ from π/3 to π/2. The factor of two from symmetry cancels the half in the polar area formula.");
+  add("cheb-count",cheb,9,"For how many integers k from 0 through 11 does the displayed integrand have an elementary antiderivative on the positive axis?",model("x^k/(1+x^6)^(1/3)"),"4",
+    "The outer power −1/3 is not an integer. Chebyshev’s theorem then requires either $(k+1)/6$ or $(k+1)/6-1/3$ to be an integer.",
+    "The first condition gives 5 and 11. The second gives 1 and 7. The two lists have no common member.");
+  add("factorial","Ratio test with factorials",9,"Find the radius of convergence about zero.",M.wrap('<munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow><mo>∞</mo></munderover><mfrac><mrow><msup><mrow><mo>(</mo><mi>n</mi><mo>!</mo><mo>)</mo></mrow><mn>2</mn></msup><msup><mi>x</mi><mi>n</mi></msup></mrow><mrow><mo>(</mo><mn>2</mn><mi>n</mi><mo>)</mo><mo>!</mo></mrow></mfrac>'),"4",
+    "The absolute ratio of successive terms is $|x|*(n+1)^2/((2n+2)*(2n+1))$. This approaches $|x|/4$.",
+    "The series converges inside the radius and diverges outside it, giving radius 4.");
+  add("alternating-error","Taylor approximation",8,"How many nonzero Maclaurin terms of arctan(1/2) suffice for the first time to put the alternating-series error bound below one ten-thousandth?",model("x=1/2"),"5",
+    "After n terms the next magnitude is $(1/2)^(2n+1)/(2n+1)$. This decreases strictly, so two consecutive checks determine the least n.",
+    "Four terms give a bound of $1/4608$, above the target. Five terms give $1/22528$, below it.");
+  add("external-tangent","Tangents through a point",9,"Two distinct tangent lines to this parametric parabola pass through (0, −4). Find the product of their slopes.",model("x=t+1","y=t^2"),"-16",
+    "At parameter t the slope is $2t$. Substituting the external point into the tangent line gives $-4=t^2-2t*(t+1)$.",
+    "Thus the two parameters solve $t^2+2t-4=0$ and their product is −4. Multiplication of both slopes gives four times this value.");
+  const topics=[
+    {id:"binomials",name:"Chebyshev binomial integrals",ids:["integer-power","integer-ratio","integer-sum","cube-ratio","cheb-count"]},
+    {id:"integrals",name:"Advanced integration",ids:["reciprocal","gaussian","hyperbolic","log-kernel"]},
+    {id:"sequences",name:"Sequences and convergence tests",ids:["sequence-limit","iteration","log-tail","absolute","root","telescoping"]},
+    {id:"expansions",name:"Power and Taylor series",ids:["radius","endpoints","series-sum","taylor","integrated-series","factorial","alternating-error"]},
+    {id:"odes",name:"Forced differential equations",ids:["resonance","mixed-forcing","repeated-root","dual-forcing"]},
+    {id:"parametric",name:"Parametric curves and solids",ids:["loop","second","cross-section","param-surface","external-tangent"]},
+    {id:"polar",name:"Polar curves",ids:["polar-lens","polar-length","polar-tangent","polar-offset"]}
+  ];
+  function deck(topic){
+    const pool=topic.ids.slice(),ids=[];
+    while(ids.length<size) ids.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    return ids;
+  }
+  return {phase,bank,topics,deck,size,gems,gain,loss,firstBonus:200,opens,ends};
+})();

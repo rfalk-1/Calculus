@@ -1,7 +1,7 @@
 "use strict";
 const app=document.getElementById("app"), file=document.getElementById("file"), notice=document.getElementById("notice");
 let screen="menu", player=null, attempt=null, question=null, imported=null, result=null, message="", busy=false, noticeTimer, observer;
-let selectedChapter=0;
+let selectedChapter=0, displayedEventPhase=FinalRC.phase();
 let packTab="items", drawResult="";
 const chapterTitles=Curriculum.titles;
 const chapterOpen=ch=>Curriculum.chapterOpen(player.cleared,ch);
@@ -54,9 +54,27 @@ function desk(){
  const challengeLabel=level<c.level?"Unlocks at Level "+c.level:run?`Resume · ${run.index} / ${c.size} answered`:`${c.size} questions · Perfect clear +${c.bonus} XP`;
  const chapterNav=chapterTitles.map((title,ch)=>`<option value="${ch}" ${ch===selectedChapter?"selected":""} ${chapterOpen(ch)?"":"disabled"}>Chapter ${ch} · ${title}${player.cleared[ch]?" ✓":chapterOpen(ch)?"":" · Locked"}</option>`).join("");
  return page(`${previous()}<h1>Study desk</h1><label class="chapter-picker">Chapter<select id="chapter-picker">${chapterNav}</select></label>${player.cleared.at(-1)?`<p class="run-score">Course complete · All 12 chapters cleared</p>`:""}<div class="dashboard-grid"><section class="study"><span class="meta">Chapter <span class="chapter-number">${selectedChapter}</span></span><h2>${chapterTitles[selectedChapter]}</h2><div class="section-list">${choices}<button class="section-choice" data-act="challenge-${selectedChapter}" ${level<c.level?"disabled":""}>${icon("play")}<span><strong>Chapter challenge${player.cleared[selectedChapter]?" ✓":""}</strong><small>${challengeLabel}</small></span></button></div></section>
- <div><section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section>${player.equipped?`<figure class="featured-card">${CharacterCards.portrait(player.equipped)}<figcaption>${player.equipped}</figcaption></figure>`:""}</div></div>
+ <div><div class="actions">${button("events",FinalRC.phase()==="past"?"Past events":"Events","secondary","calendar")}</div><section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}</section>${player.equipped?`<figure class="featured-card">${CharacterCards.portrait(player.equipped)}<figcaption>${player.equipped}</figcaption></figure>`:""}</div></div>
  <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("pool","Draw pool","secondary end")}${button("backpack","Backpack","secondary","bag")}${button("export","Export save","link","disk")}</div>`,false);
+}
+function events(){
+ const past=FinalRC.phase()==="past";
+ return page(`${previous("desk","Study desk")}<h1>${past?"Past events":"Events"}</h1>
+ <button class="section-choice" data-act="finalRC"><span><strong>Final RC</strong><small>${past?"Archived · Practice only":"11–15 December 2026 · Beijing time"}</small></span>${icon("arrow")}</button>`);
+}
+function eventPage(){
+ const phase=FinalRC.phase(),past=phase==="past";
+ const rows=FinalRC.topics.map(topic=>{
+   const run=player.finalRC.runs[topic.id],claimed=player.finalRC.clears.includes(topic.id);
+   const progress=run?`Resume · ${run.index} / ${FinalRC.size} answered`:"3 questions";
+   return `<button class="section-choice" data-act="event-${topic.id}" ${phase==="upcoming"?"disabled":""}><span><strong>${topic.name}</strong><small>${progress}${claimed?" · First clear ✓":""}</small></span></button>`;
+ }).join("");
+ return page(`${previous("events",past?"Past events":"Events")}<h1>Final RC</h1><section class="box">
+ <div class="meta">${past?"Archived":phase==="live"?"Live":"Upcoming"} · 11 Dec 21:00 – 15 Dec 21:00, 2026 (UTC+8)</div>
+ <p>Choose a final-review topic for three random questions at difficulty 8–10.</p>
+ <p>${past?"Practice only. Rewards and penalties have ended.":`Correct: +${FinalRC.gems} Primogems and +${FinalRC.gain} GPA. Incorrect: −${FinalRC.loss} GPA, down to zero. No XP. Your first 3/3 in each topic earns ${FinalRC.firstBonus} extra Primogems.`}</p>
+ <div class="meta">GPA · Quality SS · ${player.finalRC.gpa} held</div></section><div class="section-list">${rows}</div>`);
 }
 function backpack(){
  const nav=["items","coins","characters"].map(tab=>`<button class="secondary" data-act="pack-${tab}" aria-pressed="${packTab===tab}">${tab[0].toUpperCase()+tab.slice(1)}</button>`).join("");
@@ -65,7 +83,7 @@ function backpack(){
 }
 function itemShelf(tab){
  const entries=tab==="coins" ? Saves.items.map((coin,i)=>({...coin,count:player.inventory[i]})) :
-   [{name:"Primogem",quality:"A",count:player.primogems},
+   [{name:"GPA",quality:"SS",count:player.finalRC.gpa},{name:"Primogem",quality:"A",count:player.primogems},
     ...Saves.gifts.map((gift,i)=>({...gift,count:player.gifts[i]}))];
  const qualities=Saves.items.map(item=>item.quality);
  const owned=entries.filter(item=>item.count>0).sort((a,b)=>qualities.indexOf(b.quality)-qualities.indexOf(a.quality));
@@ -109,9 +127,10 @@ function submittedAnswer(answer){
 }
 function quiz(){
  const challenging=attempt.chapter!==undefined;
- const title=challenging?"Chapter "+attempt.chapter+" challenge":"Practice";
- const count=challenging?`Question ${attempt.number} / ${Curriculum.challenges[attempt.chapter].size} · `:"";
- return page(`${previous("desk","Study desk")}${xpLine()}<h1>${title}</h1><div class="meta">${count}§ ${question.section} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div>${questionPrompt(question)}
+ const event=Boolean(attempt.topic);
+ const title=event?"Final RC":challenging?"Chapter "+attempt.chapter+" challenge":"Practice";
+ const count=event?`Question ${attempt.number} / ${FinalRC.size} · `:challenging?`Question ${attempt.number} / ${Curriculum.challenges[attempt.chapter].size} · `:"";
+ return page(`${previous(event?"finalRC":"desk",event?"Topics":"Study desk")}${xpLine()}<h1>${title}</h1><div class="meta">${count}${event?"":"§ "}${question.section} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div>${questionPrompt(question)}
  <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${question.kind==="expression"?"Expression in x":question.bounds||question.kind==="scalar"?"Value":"F(x)+C"}" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
 }
 function review(){
@@ -120,11 +139,13 @@ function review(){
  const daily=result.awards.map(task=>`<br>Daily ${task} +${Saves.rewards[task]} XP · +${Saves.dailyPrimogems[task]} Primogems`).join("");
  const r=result.reward, challenging=r.chapter!==undefined;
  const loot=r.coin?`+1 ${r.coin} · +${r.primogems} Primogems`:"";
- const reward=challenging?[loot,total?"+"+total+" XP":""].filter(Boolean).join(" · "):
+ const event=Boolean(r.topic);
+ const eventLoot=event && (r.live ? [r.primogems?`+${r.primogems} Primogems`:"",`${r.gpa>0?"+":""}${r.gpa} GPA`,r.first?`First 3/3 · +${FinalRC.firstBonus} Primogems`:""].filter(Boolean).join(" · ") : "Archived practice");
+ const reward=event?eventLoot:challenging?[loot,total?"+"+total+" XP":""].filter(Boolean).join(" · "):
    result.correct?`+${total} XP · Difficulty ${difficulty} + Section ${sectionBonus} + Streak ${streak}<br>${loot}`:`${total} XP`;
- const summary=challenging?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${r.done?Curriculum.challenges[r.chapter].size:attempt.number}${r.perfect?" · Perfect clear":""}${r.firstClear?(r.chapter+1<chapterTitles.length?" · Chapter "+(r.chapter+1)+" unlocked":" · Course complete"):""}</p>`:"";
- const next=challenging?button("challenge-"+r.chapter,r.done?"Try again":"Next question","primary","arrow"):button("practice-"+question.section,"Next practice","primary","arrow");
- return page(`${previous("desk","Study desk")}${xpLine()}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${reward}${daily}</span></div>${summary}
+ const summary=event?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${attempt.number}</p>`:challenging?`<p class="run-score">${r.done?"Final score":"Score"} · ${r.score} / ${r.done?Curriculum.challenges[r.chapter].size:attempt.number}${r.perfect?" · Perfect clear":""}${r.firstClear?(r.chapter+1<chapterTitles.length?" · Chapter "+(r.chapter+1)+" unlocked":" · Course complete"):""}</p>`:"";
+ const next=event?button(r.done?"finalRC":"event-"+r.topic,r.done?"Choose a topic":"Next question","primary","arrow"):challenging?button("challenge-"+r.chapter,r.done?"Try again":"Next question","primary","arrow"):button("practice-"+question.section,"Next practice","primary","arrow");
+ return page(`${previous(event?"finalRC":"desk",event?"Topics":"Study desk")}${xpLine()}<div class="resultline"><h1>${result.correct?"Correct":"Incorrect"}</h1><span class="reward">${reward}${daily}</span></div>${summary}
  <section class="review-question"><h2>Question</h2>${questionPrompt(question)}</section>
  <section class="review-answer"><h2>Your answer</h2><div class="equation">${submittedAnswer(result.answer)}</div></section>
  <h2>Worked solution</h2><div class="steps">${steps}</div><div class="actions">${next}${button("desk","Study desk")}</div>`);
@@ -140,7 +161,7 @@ function loadView(){
 }
 function render(){
  observer?.disconnect();
- const views={menu,instruction:instructions,desk,backpack,pool:poolView,quiz,review,load:loadView};
+ const views={menu,instruction:instructions,desk,events,finalRC:eventPage,backpack,pool:poolView,quiz,review,load:loadView};
  app.innerHTML=views[screen]();
  document.querySelector(".chapterfoot").innerHTML=`<i></i>Chapter ${selectedChapter} <span class="slash">/</span> <span>${chapterTitles[selectedChapter]}</span>`;
  if(screen==="menu"){
@@ -177,7 +198,7 @@ async function activeUpdate(fn){
  player=tx.s;showAwards(tx);return tx;
 }
 async function action(id){
- if(id==="menu" || id==="desk"){
+ if(["menu","desk","events","finalRC"].includes(id)){
    if(screen==="quiz") await activeUpdate(s=>Saves.abandon(s,attempt));
    else if(id==="desk") await activeUpdate(()=>{});
    attempt=null;go(id);return;
@@ -211,6 +232,10 @@ async function action(id){
    if(id.startsWith("equip-")){
      const name=id.slice(6);await activeUpdate(s=>Saves.equip(s,name==="none"?null:name));render();return;
    }
+ }
+ if(id.startsWith("event-")){
+   const tx=await activeUpdate((s,now)=>Saves.beginEvent(s,id.slice(6),now));
+   attempt=tx.value;question=attempt.question;go("quiz");return;
  }
  if(id.startsWith("challenge-")){
    const tx=await activeUpdate(s=>Saves.beginChallenge(s,Number(id.slice("challenge-".length))));
@@ -278,21 +303,27 @@ file.onchange=async()=>{
 };
 function refresh(){
  updateDate();
- if(!document.hidden && ["desk","backpack","pool","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
-   await activeUpdate(()=>{});if(["desk","backpack","pool"].includes(screen))render();else updateXpLine();
+ const phase=FinalRC.phase();
+ if(phase!==displayedEventPhase){
+   displayedEventPhase=phase;
+   if(["events","finalRC","desk"].includes(screen)) render();
+   else if(screen==="quiz" && attempt?.topic && phase==="past") flash("The event has ended. This round continues as practice.");
+ }
+ if(!document.hidden && ["desk","events","finalRC","backpack","pool","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
+   await activeUpdate(()=>{});if(["desk","events","finalRC","backpack","pool"].includes(screen))render();else updateXpLine();
  });
 }
 window.addEventListener("storage",e=>{
  if(e.key!==Saves.key && e.key!==null)return;
  if(screen==="load"){render();return}
- if(!["quiz","review","desk","backpack","pool"].includes(screen))return;
+ if(!["quiz","review","desk","events","finalRC","backpack","pool"].includes(screen))return;
  try{
    const latest=Saves.read();
    if(!latest || latest.id!==player.id){go("menu");return}
    player=latest;
    if(screen==="quiz" && latest.activeAttempt!==attempt?.token){go("desk");flash("This practice has ended.");return}
    if(!chapterOpen(selectedChapter)) selectedChapter=0;
-   if(["desk","backpack","pool"].includes(screen))render();else updateXpLine();
+   if(["desk","events","finalRC","backpack","pool"].includes(screen))render();else updateXpLine();
  }catch{go("menu")}
 });
 function updateXpLine(){
