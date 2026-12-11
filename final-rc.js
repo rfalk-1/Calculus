@@ -2,7 +2,7 @@
 const FinalRC = (() => {
   const opens=Date.parse("2026-12-11T21:00:00+08:00");
   const ends=Date.parse("2026-12-15T21:00:00+08:00");
-  const size=3, gems=60, gain=3, loss=1;
+  const size=3, gems=60, gain=3, loss=2;
   const phase=(now=Date.now())=>now<opens?"upcoming":now<ends?"live":"past";
   const bank=[];
   const M=Formula, integral=(f,a,b)=>M.wrap(M.integral(f,[a,b]));
@@ -132,5 +132,5 @@ const FinalRC = (() => {
     while(ids.length<size) ids.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
     return ids;
   }
-  return {phase,bank,topics,deck,size,gems,gain,loss,firstBonus:200,opens,ends};
+  return {phase,bank,topics,deck,size,gems,gain,loss,firstBonus:300,opens,ends};
 })();

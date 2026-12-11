@@ -74,7 +74,18 @@ function eventPage(){
  <div class="meta">${past?"Archived":phase==="live"?"Live":"Upcoming"} · 11 Dec 21:00 – 15 Dec 21:00, 2026 (UTC+8)</div>
  <p>Choose a final-review topic for three random questions at difficulty 8–10.</p>
  <p>${past?"Practice only. Rewards and penalties have ended.":`Correct: +${FinalRC.gems} Primogems and +${FinalRC.gain} GPA. Incorrect: −${FinalRC.loss} GPA, down to zero. No XP. Your first 3/3 in each topic earns ${FinalRC.firstBonus} extra Primogems.`}</p>
- <div class="meta">GPA · Quality SS · ${player.finalRC.gpa} held</div></section><div class="section-list">${rows}</div>`);
+ <div class="meta">GPA · Quality SS · ${player.finalRC.gpa} held</div>${phase==="live"?button("eventShop","Event shop","secondary"):""}</section><div class="section-list">${rows}</div>`);
+}
+function eventShop(){
+ const event=player.finalRC,live=FinalRC.phase()==="live";
+ const rows=Saves.shopOffers.map(offer=>{
+   const remaining=offer.limit===null?null:offer.limit-event.purchases[offer.id];
+   const stock=remaining===null?"Unlimited":remaining+" / "+offer.limit+" left";
+   return `<div class="task"><div><strong>${offer.quantity} × ${offer.name}</strong><small>${offer.cost} GPA · ${stock}</small></div>
+   <button class="secondary" data-act="redeem-${offer.id}" ${!live || remaining===0 || event.gpa<offer.cost?"disabled":""}>${remaining===0?"Sold out":"Exchange"}</button></div>`;
+ }).join("");
+ return page(`${previous("finalRC","Final RC")}<h1>Event shop</h1><section class="box"><div class="pool-balance"><span>GPA</span><strong>${event.gpa}</strong></div>
+ ${live?"":"<p>The event shop is closed.</p>"}${rows}</section>`);
 }
 function backpack(){
  const nav=["items","coins","characters"].map(tab=>`<button class="secondary" data-act="pack-${tab}" aria-pressed="${packTab===tab}">${tab[0].toUpperCase()+tab.slice(1)}</button>`).join("");
@@ -161,7 +172,7 @@ function loadView(){
 }
 function render(){
  observer?.disconnect();
- const views={menu,instruction:instructions,desk,events,finalRC:eventPage,backpack,pool:poolView,quiz,review,load:loadView};
+ const views={menu,instruction:instructions,desk,events,eventShop,finalRC:eventPage,backpack,pool:poolView,quiz,review,load:loadView};
  app.innerHTML=views[screen]();
  document.querySelector(".chapterfoot").innerHTML=`<i></i>Chapter ${selectedChapter} <span class="slash">/</span> <span>${chapterTitles[selectedChapter]}</span>`;
  if(screen==="menu"){
@@ -232,6 +243,11 @@ async function action(id){
    if(id.startsWith("equip-")){
      const name=id.slice(6);await activeUpdate(s=>Saves.equip(s,name==="none"?null:name));render();return;
    }
+ }
+ if(id==="eventShop"){go(id);return}
+ if(screen==="eventShop" && id.startsWith("redeem-")){
+   const {value}=await activeUpdate((s,now)=>Saves.exchange(s,id.slice(7),now));
+   render();flash(`Received ${value.quantity} × ${value.name}.`);return;
  }
  if(id.startsWith("event-")){
    const tx=await activeUpdate((s,now)=>Saves.beginEvent(s,id.slice(6),now));
@@ -306,24 +322,24 @@ function refresh(){
  const phase=FinalRC.phase();
  if(phase!==displayedEventPhase){
    displayedEventPhase=phase;
-   if(["events","finalRC","desk"].includes(screen)) render();
+   if(["events","finalRC","eventShop","desk"].includes(screen)) render();
    else if(screen==="quiz" && attempt?.topic && phase==="past") flash("The event has ended. This round continues as practice.");
  }
- if(!document.hidden && ["desk","events","finalRC","backpack","pool","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
-   await activeUpdate(()=>{});if(["desk","events","finalRC","backpack","pool"].includes(screen))render();else updateXpLine();
+ if(!document.hidden && ["desk","events","finalRC","eventShop","backpack","pool","quiz","review"].includes(screen) && player && player.daily.date<Saves.dayKey(new Date()))guarded(async()=>{
+   await activeUpdate(()=>{});if(["desk","events","finalRC","eventShop","backpack","pool"].includes(screen))render();else updateXpLine();
  });
 }
 window.addEventListener("storage",e=>{
  if(e.key!==Saves.key && e.key!==null)return;
  if(screen==="load"){render();return}
- if(!["quiz","review","desk","events","finalRC","backpack","pool"].includes(screen))return;
+ if(!["quiz","review","desk","events","finalRC","eventShop","backpack","pool"].includes(screen))return;
  try{
    const latest=Saves.read();
    if(!latest || latest.id!==player.id){go("menu");return}
    player=latest;
    if(screen==="quiz" && latest.activeAttempt!==attempt?.token){go("desk");flash("This practice has ended.");return}
    if(!chapterOpen(selectedChapter)) selectedChapter=0;
-   if(["desk","events","finalRC","backpack","pool"].includes(screen))render();else updateXpLine();
+   if(["desk","events","finalRC","eventShop","backpack","pool"].includes(screen))render();else updateXpLine();
  }catch{go("menu")}
 });
 function updateXpLine(){

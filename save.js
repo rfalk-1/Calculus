@@ -1,7 +1,13 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=15, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
+  const saveVersion=16, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
   const gifts=[{name:"Rare Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
+  const shopOffers=[
+    {id:"epic",name:gifts[1].name,gift:1,quantity:1,cost:3,limit:5},
+    {id:"rare",name:gifts[0].name,gift:0,quantity:1,cost:1,limit:10},
+    {id:"primogems",name:"Primogems",quantity:10,cost:1,limit:null}
+  ];
+  const limitedOffers=shopOffers.filter(o=>o.limit!==null);
   const primogemReward=rank=>8+4*rank;
   const rewards={login:20,practice:30};
   const dailyPrimogems={login:30,practice:50};
@@ -25,8 +31,8 @@ const Saves = (() => {
     return {game:"Calculus",version:saveVersion,finalRC:emptyEvent(),pets:[],equipped:null,cleared:Curriculum.titles.map(()=>false),runs:Curriculum.titles.map(()=>null),id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
       welcomeClaimed:false,primogems:0,gifts:gifts.map(()=>0),inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
-  const emptyEvent=()=>({gpa:0,clears:[],runs:{}});
-  function validateEvent(event){
+  const emptyEvent=()=>({gpa:0,clears:[],runs:{},purchases:{rare:0,epic:0}});
+  function validateEvent(event,version){
     const known=FinalRC.topics.map(topic=>topic.id);
     if(!event || !Number.isSafeInteger(event.gpa) || event.gpa<0 || !Array.isArray(event.clears) ||
        !event.clears.every(id=>known.includes(id)) || new Set(event.clears).size!==event.clears.length ||
@@ -40,7 +46,13 @@ const Saves = (() => {
          !Number.isInteger(run.score) || run.score<0 || run.score>run.index) throw Error("Invalid Final RC round.");
       runs[id]={ids:[...run.ids],index:run.index,score:run.score};
     }
-    return {gpa:event.gpa,clears:[...event.clears],runs};
+    const purchases={};
+    for(const offer of limitedOffers){
+      const bought=version<16 ? 0 : event.purchases?.[offer.id];
+      if(!Number.isInteger(bought) || bought<0 || bought>offer.limit) throw Error("Invalid event shop purchases.");
+      purchases[offer.id]=bought;
+    }
+    return {gpa:event.gpa,clears:[...event.clears],runs,purchases};
   }
   function validate(s){
     const count=v=>Number.isSafeInteger(v) && v>=0;
@@ -102,8 +114,11 @@ const Saves = (() => {
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
     const pets=saved.map(p=>companions[roster.indexOf(p)]);
     const equipped=selected===null?null:companions[roster.indexOf(selected)];
-    const finalRC=version<15 ? emptyEvent() : validateEvent(s.finalRC);
-    return {game,version:saveVersion,finalRC,pets,equipped,id,xp:adjustedXP,welcomeClaimed,primogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    const finalRC=version<15 ? emptyEvent() : validateEvent(s.finalRC,version);
+    // Bring the original 200-Primogem clears up to the new reward once on migration.
+    const updatedPrimogems=primogems+(version===15 ? 100*finalRC.clears.length : 0);
+    if(!count(updatedPrimogems)) throw Error("Invalid Primogem balance.");
+    return {game,version:saveVersion,finalRC,pets,equipped,id,xp:adjustedXP,welcomeClaimed,primogems:updatedPrimogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
   }
   function read(){
@@ -128,6 +143,9 @@ const Saves = (() => {
       if(incoming && current?.id===s.id && current.welcomeClaimed) s.welcomeClaimed=true;
       const welcomeAwarded=Boolean((create || incoming) && !s.welcomeClaimed);
       if(incoming && current?.id===s.id){
+        for(const {id} of limitedOffers){
+          s.finalRC.purchases[id]=Math.max(s.finalRC.purchases[id],current.finalRC.purchases[id]);
+        }
         s.finalRC.clears=[...new Set([...current.finalRC.clears,...s.finalRC.clears])];
       }
       if(welcomeAwarded){s.primogems+=welcomePrimogems;s.welcomeClaimed=true}
@@ -226,6 +244,19 @@ const Saves = (() => {
     if(done) s.runs[chapter]=null;
     return {chapter,done,score:run.score,perfect,firstClear,total};
   }
+  function exchange(s,id,now){
+    if(FinalRC.phase(now)!=="live") throw Error("The event shop is closed.");
+    const offer=shopOffers.find(o=>o.id===id);
+    if(!offer) throw Error("Unknown event shop item.");
+    const event=s.finalRC;
+    if(offer.limit!==null && event.purchases[id]>=offer.limit) throw Error("This item is sold out.");
+    if(event.gpa<offer.cost) throw Error("Not enough GPA.");
+    event.gpa-=offer.cost;
+    if(offer.limit!==null) event.purchases[id]++;
+    if(offer.gift===undefined) s.primogems+=offer.quantity;
+    else s.gifts[offer.gift]+=offer.quantity;
+    return offer;
+  }
   function beginEvent(s,id,now){
     const topic=FinalRC.topics.find(t=>t.id===id);
     if(!topic || FinalRC.phase(now)==="upcoming") throw Error("This event has not opened yet.");
@@ -242,7 +273,7 @@ const Saves = (() => {
     const done=run.index===FinalRC.size, live=phase==="live";
     const first=live && done && run.score===FinalRC.size && !event.clears.includes(attempt.topic);
     if(first) event.clears.push(attempt.topic);
-    const gpa=live ? (correct ? FinalRC.gain : -Math.min(FinalRC.loss,event.gpa)) : 0;
+    const gpa=live ? (correct ? FinalRC.gain : Math.max(0,event.gpa-FinalRC.loss)-event.gpa) : 0;
     const primogems=live && correct ? FinalRC.gems : 0;
     event.gpa+=gpa;
     s.primogems+=primogems+(first?FinalRC.firstBonus:0);
@@ -273,5 +304,5 @@ const Saves = (() => {
     s.xp+=total;
     return {difficulty,streak,sectionBonus,total};
   }
-  return {key,dayKey,progress,rewards,dailyPrimogems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,beginEvent,abandon,finish};
+  return {shopOffers,exchange,key,dayKey,progress,rewards,dailyPrimogems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,beginEvent,abandon,finish};
 })();
