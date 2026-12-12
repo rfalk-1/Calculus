@@ -1,7 +1,7 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=17, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
-  const gifts=[{name:"Rare Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
+  const saveVersion=18, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
+  const gifts=[{name:"Rare Gift",quality:"C",affection:10},{name:"Epic Gift",quality:"B",affection:50}];
   const shopOffers=[
     {id:"epic",name:gifts[1].name,gift:1,quantity:1,cost:3,limit:5},
     {id:"rare",name:gifts[0].name,gift:0,quantity:1,cost:1,limit:10},
@@ -28,7 +28,7 @@ const Saves = (() => {
     return {level:completed+1,earned:xp-threshold(completed),required:Curriculum.levelCost(completed+1)};
   }
   function fresh(now){
-    return {game:"Calculus",version:saveVersion,finalRC:emptyEvent(),pets:[],equipped:null,cleared:Curriculum.titles.map(()=>false),runs:Curriculum.titles.map(()=>null),id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
+    return {game:"Calculus",version:saveVersion,finalRC:emptyEvent(),pets:[],affection:{},equipped:null,cleared:Curriculum.titles.map(()=>false),runs:Curriculum.titles.map(()=>null),id:crypto.randomUUID(),xp:0,streak:0,attempts:0,
       welcomeClaimed:false,primogems:0,gifts:gifts.map(()=>0),inventory:items.map(()=>0),activeAttempt:null,lastQuestion:null,lastLogin:now.toISOString(),daily:daily(dayKey(now))};
   }
   const emptyEvent=()=>({gpa:0,clears:[],runs:{},purchases:{rare:0,epic:0}});
@@ -113,12 +113,20 @@ const Saves = (() => {
     if(!Array.isArray(saved) || saved.some(p=>!roster.includes(p)) || new Set(saved).size!==saved.length ||
        (selected!==null && !saved.includes(selected))) throw Error("Invalid character collection.");
     const pets=saved.map(p=>companions[roster.indexOf(p)]);
+    const affection={};
+    if(version>=18 && (!s.affection || typeof s.affection!=="object" || Array.isArray(s.affection) ||
+       Object.keys(s.affection).some(name=>!pets.includes(name)))) throw Error("Invalid affection in save.");
+    for(const name of pets){
+      const points=version<18 ? 0 : s.affection[name];
+      if(!count(points)) throw Error("Invalid affection in save.");
+      affection[name]=points;
+    }
     const equipped=selected===null?null:companions[roster.indexOf(selected)];
     const finalRC=version<15 ? emptyEvent() : validateEvent(s.finalRC,version);
     // Bring the original 200-Primogem clears up to the new reward once on migration.
     const updatedPrimogems=primogems+(version===15 ? 100*finalRC.clears.length : 0);
     if(!count(updatedPrimogems)) throw Error("Invalid Primogem balance.");
-    return {game,version:saveVersion,finalRC,pets,equipped,id,xp:adjustedXP,welcomeClaimed,primogems:updatedPrimogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
+    return {game,version:saveVersion,finalRC,pets,affection,equipped,id,xp:adjustedXP,welcomeClaimed,primogems:updatedPrimogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
       cleared:[...cleared],runs:runs.map(r=>r && r.score===r.index ? {ids:[...r.ids],index:r.index,score:r.score} : null),daily:{date,completed,login,practice,challenge:version>=17 && s.daily.challenge}};
   }
   function read(){
@@ -180,8 +188,8 @@ const Saves = (() => {
   }
   function drawOdds(s){
     const missing=companions.filter(p=>!s.pets.includes(p));
-    const petRate=missing.length ? .01 : 0;
-    const giftRates=[.90,missing.length ? .09 : .10];
+    const petRate=missing.length ? .03 : 0;
+    const giftRates=[.88,missing.length ? .09 : .12];
     return gifts.map((item,gift)=>({...item,gift,chance:giftRates[gift]}))
       .concat(missing.map(pet=>({pet,name:pet,chance:petRate/missing.length})));
   }
@@ -199,12 +207,34 @@ const Saves = (() => {
         let ticket=crypto.getRandomValues(new Uint32Array(1))[0]/2**32;
         prize=odds.find(option=>(ticket-=option.chance)<0) || odds.at(-1);
       }
-      if(prize.pet) s.pets.push(prize.pet);
+      if(prize.pet){
+        s.pets.push(prize.pet);
+        s.affection[prize.pet]=0;
+      }
       else s.gifts[prize.gift]++;
       prizes.push(prize);
     }
     s.primogems-=cost;
     return prizes;
+  }
+  function affectionProgress(points){
+    // Level L begins at 10 * L * (L - 1) total points.
+    let level=Math.floor((1+Math.sqrt(1+points*0.4))/2);
+    if(10*level*(level-1)>points) level--;
+    if(10*level*(level+1)<=points) level++;
+    return {level,earned:points-10*level*(level-1),required:20*level};
+  }
+  function giveGift(s,name,index){
+    if(!s.pets.includes(name)) throw Error("Unlock this character first.");
+    const gift=gifts[index];
+    if(!gift || !Number.isInteger(index) || !(s.gifts[index]>0)) throw Error("No gift available.");
+    const before=affectionProgress(s.affection[name]);
+    const total=s.affection[name]+gift.affection;
+    if(!Number.isSafeInteger(total)) throw Error("Affection limit reached.");
+    s.gifts[index]--;
+    s.affection[name]=total;
+    const after=affectionProgress(total);
+    return {points:gift.affection,level:after.level,leveledUp:after.level>before.level};
   }
   function equip(s,pet){
     if(pet!==null && !s.pets.includes(pet)) throw Error("Draw this character to unlock the card.");
@@ -306,5 +336,5 @@ const Saves = (() => {
     s.xp+=total;
     return {difficulty,streak,sectionBonus,total};
   }
-  return {shopOffers,exchange,key,dayKey,progress,rewards,dailyPrimogems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,beginEvent,abandon,finish};
+  return {giveGift,affectionProgress,shopOffers,exchange,key,dayKey,progress,rewards,dailyPrimogems,welcomePrimogems,companions,gifts,drawOdds,drawPool,drawPrices,primogemReward,equip,items,firstLevelCost,levelCostGrowth,xpPerDifficulty,maxStreakBonus,wrongCost,validate,read,update,begin,beginChallenge,beginEvent,abandon,finish};
 })();

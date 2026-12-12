@@ -113,10 +113,17 @@ function poolView(){
  <div class="actions">${[1,10].map(count=>`<button class="primary" data-act="draw-${count}" ${held<Saves.drawPrices[count]?"disabled":""}>Draw ×${count} · ${Saves.drawPrices[count]} Primogems</button>`).join("")}</div>
  <p class="draw-result" role="status">${drawResult}</p><p>Every ten-draw guarantees an Epic Gift.</p><details><summary>Standard drop rates · ${petChance}% character chance</summary><ul class="odds">${rows}</ul></details></section>`);
 }
+function affectionView(name){
+ const {level,earned,required}=Saves.affectionProgress(player.affection[name]);
+ const options=Saves.gifts.map((gift,index)=>
+   `<button class="secondary" data-act="gift-${index}-${name}" ${player.gifts[index]?"":"disabled"} aria-label="Give ${name} a ${gift.name}"><span>${gift.name} · +${gift.affection}</span><small>× ${player.gifts[index]}</small></button>`).join("");
+ return `<div class="affection"><div><strong>Affection Lv. ${level}</strong><small>${earned} / ${required}</small></div>
+ <progress value="${earned}" max="${required}" aria-label="Affection progress for ${name}"></progress>${options}</div>`;
+}
 function companionView(){
  const cards=Saves.companions.map(name=>{
    const owned=player.pets.includes(name), active=player.equipped===name;
-   return `<li class="character-card">${CharacterCards.portrait(name)}<h2>${name}</h2><button class="secondary" data-act="equip-${active?"none":name}" ${owned?"":"disabled"}>${active?"Remove from desk":owned?"Display at desk":"Locked"}</button></li>`;
+   return `<li class="character-card">${CharacterCards.portrait(name)}<h2>${name}</h2><button class="secondary" data-act="equip-${active?"none":name}" ${owned?"":"disabled"}>${active?"Remove from desk":owned?"Display at desk":"Locked"}</button>${owned?affectionView(name):""}</li>`;
  }).join("");
  return `<p class="meta">${player.pets.length} / ${Saves.companions.length} unlocked</p><ul class="character-list">${cards}</ul><p class="art-credit">Blue Archive artwork © NEXON Games · <a href="https://bluearchive.wiki/" target="_blank" rel="noopener">Blue Archive Wiki</a></p>`;
 }
@@ -245,6 +252,11 @@ async function action(id){
  }
  if(screen==="backpack"){
    if(id.startsWith("pack-")){packTab=id.slice(5);render();return}
+   if(id.startsWith("gift-")){
+     const [,index,name]=id.split("-");
+     const {value}=await activeUpdate(s=>Saves.giveGift(s,name,Number(index)));
+     render();flash(`${name} · +${value.points} affection${value.leveledUp?" · Affection Level "+value.level:""}`);return;
+   }
    if(id.startsWith("equip-")){
      const name=id.slice(6);await activeUpdate(s=>Saves.equip(s,name==="none"?null:name));render();return;
    }
