@@ -1,6 +1,6 @@
 const Saves = (() => {
   const key="calculus.progress.v1";
-  const saveVersion=16, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
+  const saveVersion=17, drawPrices={1:160,10:1440}, welcomePrimogems=1600;
   const gifts=[{name:"Rare Gift",quality:"C"},{name:"Epic Gift",quality:"B"}];
   const shopOffers=[
     {id:"epic",name:gifts[1].name,gift:1,quantity:1,cost:3,limit:5},
@@ -9,15 +9,15 @@ const Saves = (() => {
   ];
   const limitedOffers=shopOffers.filter(o=>o.limit!==null);
   const primogemReward=rank=>8+4*rank;
-  const rewards={login:20,practice:30};
-  const dailyPrimogems={login:30,practice:50};
+  const rewards={login:20,practice:30,challenge:30};
+  const dailyPrimogems={login:30,practice:50,challenge:100};
   const companions=["Tendou Kei","Takanashi Hoshino","Sunaookami Shiroko"];
   const {firstLevelCost,levelCostGrowth}=Curriculum;
   const xpPerDifficulty=2, maxStreakBonus=10, wrongCost=2;
   const items=["F","E","D","C","B","A","S","SS","SSS"].map(quality=>({quality,name:"Coin-"+quality}));
   const coinIndex=rank=>Math.max(0,rank-2);
   const dayKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
-  const daily=date=>({date,completed:false,login:false,practice:false});
+  const daily=date=>({date,completed:false,login:false,practice:false,challenge:false});
   const threshold=n=>n*firstLevelCost+levelCostGrowth*n*(n-1)/2;
   function progress(xp){
     // Invert the cumulative cost, then check the neighboring level thresholds.
@@ -44,7 +44,7 @@ const Saves = (() => {
          new Set(run.ids).size!==FinalRC.size || !run.ids.every(q=>topic.ids.includes(q)) ||
          !Number.isInteger(run.index) || run.index<0 || run.index>=FinalRC.size ||
          !Number.isInteger(run.score) || run.score<0 || run.score>run.index) throw Error("Invalid Final RC round.");
-      runs[id]={ids:[...run.ids],index:run.index,score:run.score};
+      if(run.score===run.index) runs[id]={ids:[...run.ids],index:run.index,score:run.score};
     }
     const purchases={};
     for(const offer of limitedOffers){
@@ -64,7 +64,7 @@ const Saves = (() => {
       typeof s.lastLogin!=="string" || !Number.isFinite(Date.parse(s.lastLogin)) ||
       !s.daily || !validDate(s.daily.date) ||
       !["completed","login","practice"].every(k=>typeof s.daily[k]==="boolean") ||
-      (s.daily.practice && !s.daily.completed)) throw Error("Invalid or unsupported Calculus save.");
+      (s.version>=17 && typeof s.daily.challenge!=="boolean") || (s.daily.practice && !s.daily.completed)) throw Error("Invalid or unsupported Calculus save.");
     const {game,version,id,xp,streak,attempts,lastQuestion,lastLogin}=s;
     const {date,completed,login,practice}=s.daily;
     // v1 XP was doubled on import before v8. v8 uses half the v7 cost at every level.
@@ -119,7 +119,7 @@ const Saves = (() => {
     const updatedPrimogems=primogems+(version===15 ? 100*finalRC.clears.length : 0);
     if(!count(updatedPrimogems)) throw Error("Invalid Primogem balance.");
     return {game,version:saveVersion,finalRC,pets,equipped,id,xp:adjustedXP,welcomeClaimed,primogems:updatedPrimogems,gifts:[...giftCounts],streak,attempts,inventory:[...inventory],activeAttempt,lastQuestion,lastLogin,
-      cleared:[...cleared],runs:runs.map(r=>r && ({ids:[...r.ids],index:r.index,score:r.score})),daily:{date,completed,login,practice}};
+      cleared:[...cleared],runs:runs.map(r=>r && r.score===r.index ? {ids:[...r.ids],index:r.index,score:r.score} : null),daily:{date,completed,login,practice,challenge:version>=17 && s.daily.challenge}};
   }
   function read(){
     const text=localStorage.getItem(key);
@@ -163,6 +163,8 @@ const Saves = (() => {
       if(s.daily.date===dayKey(now)){
         if(awardDaily(s,"login")) awards.push("login");
         if(s.daily.completed && awardDaily(s,"practice")) awards.push("practice");
+        const challengeClear=value?.perfect || (value?.topic && value.live && value.done && !value.failed);
+        if(challengeClear && awardDaily(s,"challenge")) awards.push("challenge");
       }
       localStorage.setItem(key,JSON.stringify(validate(s)));
       return {s,value,awards,previousLevel,welcomeAwarded};
@@ -237,12 +239,12 @@ const Saves = (() => {
     if(!run || run.ids[run.index]!==question.id) throw Error("This challenge question has ended.");
     run.index++;
     if(correct) run.score++;
-    const done=run.index===config.size, perfect=done && run.score===config.size;
+    const done=!correct || run.index===config.size, perfect=correct && run.score===config.size;
     const total=perfect?config.bonus:0;
     const firstClear=perfect && !s.cleared[chapter];
     if(perfect){s.cleared[chapter]=true;s.xp+=total}
     if(done) s.runs[chapter]=null;
-    return {chapter,done,score:run.score,perfect,firstClear,total};
+    return {chapter,done,failed:!correct,score:run.score,perfect,firstClear,total};
   }
   function exchange(s,id,now){
     if(FinalRC.phase(now)!=="live") throw Error("The event shop is closed.");
@@ -270,7 +272,7 @@ const Saves = (() => {
     if(phase==="upcoming" || !run || run.ids[run.index]!==attempt.question.id) throw Error("This event round is unavailable.");
     run.index++;
     if(correct) run.score++;
-    const done=run.index===FinalRC.size, live=phase==="live";
+    const done=!correct || run.index===FinalRC.size, live=phase==="live";
     const first=live && done && run.score===FinalRC.size && !event.clears.includes(attempt.topic);
     if(first) event.clears.push(attempt.topic);
     const gpa=live ? (correct ? FinalRC.gain : Math.max(0,event.gpa-FinalRC.loss)-event.gpa) : 0;
@@ -278,7 +280,7 @@ const Saves = (() => {
     event.gpa+=gpa;
     s.primogems+=primogems+(first?FinalRC.firstBonus:0);
     if(done) delete event.runs[attempt.topic];
-    return {topic:attempt.topic,live,first,primogems,gpa,score:run.score,done};
+    return {topic:attempt.topic,live,first,primogems,gpa,score:run.score,done,failed:!correct};
   }
   function finish(s,attempt,correct,now){
     if(s.activeAttempt!==attempt.token) throw Error("This practice has ended. Return to the study desk.");

@@ -100,6 +100,15 @@ h1,h2,h3{font-family:var(--serif);font-weight:400}
 .featured-card{margin:14px 0 0}
 .character-art{isolation:isolate;position:relative;height:clamp(220px,28vw,320px);overflow:hidden;background:radial-gradient(ellipse at 50% 32%,#ffffff3d,transparent 62%),var(--card-color);display:grid;place-items:end center}
 .featured-card .character-art{height:235px}
+.study-heading{display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;gap:16px;margin:12px 0 20px}
+.study-heading h1{overflow-wrap:break-word}
+.study-portrait .character-art{height:150px;border-radius:4px}
+@media(max-width:580px){
+ .study-heading{grid-template-columns:minmax(0,1fr) 76px;gap:10px}
+ .study-portrait .character-art{height:80px}
+ .study-heading .study-portrait .character-art img{position:absolute;left:50%;top:3px;bottom:auto;transform:translateX(-50%);width:auto;height:170px;max-width:none;padding:0}
+ .study-heading .study-portrait .art-kei img{transform:translateX(-32%)}
+}
 .character-art:before,.character-art:after{content:"";position:absolute;pointer-events:none}
 .character-art:before{width:68%;aspect-ratio:1;border:1px solid var(--card-gold);border-radius:50%;top:12%;opacity:.65;box-shadow:0 0 0 5px #ffffff10}
 .character-art:after{inset:7px;border:1px solid var(--card-gold);opacity:.6}
