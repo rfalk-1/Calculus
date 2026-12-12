@@ -118,14 +118,56 @@ const FinalRC = (() => {
   add("external-tangent","Tangents through a point",9,"Two distinct tangent lines to this parametric parabola pass through (0, −4). Find the product of their slopes.",model("x=t+1","y=t^2"),"-16",
     "At parameter t the slope is $2t$. Substituting the external point into the tangent line gives $-4=t^2-2t*(t+1)$.",
     "Thus the two parameters solve $t^2+2t-4=0$ and their product is −4. Multiplication of both slopes gives four times this value.");
+  add("joint-test","Chebyshev binomial integrals",9,"Sum all integers k from 0 through 11 for which both integrands have elementary primitives.",model("x^k*(1+x^4)^(1/2)","x^k*(1+x^6)^(1/3)"),"28",
+    "For the square root, the ratio or its sum with one half must be integral. This requires odd k.",
+    "For the cube root, k must equal 5 or 3 modulo 6. The common values are 3, 5, 9 and 11.");
+  add("inverse-bound","Chebyshev binomial integrals",9,"Find the positive upper bound b such that integrating the displayed function from zero to b gives one half.",model("x/(1+x^2)^(3/2)"),"sqrt(3)",
+    "Set $u=1+x^2$. The endpoint difference is $1-1/sqrt(1+b^2)$.",
+    "Equate this to one half. The square root equals 2, so the positive root is $sqrt(3)$.");
+  add("log-moment","Advanced integration",9,"Evaluate the logarithmic moment.",integral("x^2*ln(x)^2","0","1"),"2/27",
+    "Integrate by parts using the logarithm squared as the differentiated factor. The remaining integral has integrand $-2x^2*ln(x)/3$.",
+    "Another integration by parts gives $2/9$ times the integral of $x^2$ on the unit interval. All boundary terms vanish.");
+  add("reflection-pair","Advanced integration",9,"Evaluate by pairing reflected arguments.",integral("x*sin(x)/(1+cos(x)^2)","0","pi"),"pi^2/4",
+    "Replace x by π minus x and add the two expressions. The linear factors sum to π and the sine and squared cosine are unchanged.",
+    "In the remaining integral substitute $u=cos(x)$. The integral of $1/(1+u^2)$ from −1 to 1 is π/2. Multiply by π/2.");
+  add("product-limit","Sequences and convergence tests",9,"Find the infinite product of the displayed factors starting at n = 2.",model("1-1/n^2"),"1/2",
+    "Split each factor into $(n-1)/n$ and $(n+1)/n$. Through index k these products telescope separately to $1/k$ and $(k+1)/2$.",
+    "Their product tends to one half.");
+  add("reciprocal-recurrence","Sequences and convergence tests",9,"Start at one and iterate the map below. Find the limit of n times the nth iterate.",model("f(x)=x/(1+2x)"),"1/2",
+    "Taking a reciprocal turns each iteration into addition of 2. After n iterations the reciprocal is $1+2n$.",
+    "The requested sequence is $n/(1+2n)$, whose limit is one half.");
+  add("ode-series","Power and Taylor series",9,"Find the coefficient of degree eight in the Maclaurin solution with initial value one.",model("y′=2x*y+x^3"),"1/16",
+    "Matching the coefficients at degrees one and three gives quadratic coefficient 1 and quartic coefficient $3/4$.",
+    "Matching degrees five and seven gives sixth-degree coefficient $2*(3/4)/6=1/4$ and eighth-degree coefficient $2*(1/4)/8=1/16$.");
+  add("shifted-series","Power and Taylor series",9,"Find the coefficient of the fourth power of (x − 1) in the Taylor expansion about one.",model("f(x)=1/(x*(x+1))"),"31/32",
+    "Split the function into $1/x-1/(x+1)$ and set $u=x-1$.",
+    "The fourth-degree coefficients of $1/(1+u)$ and $1/(2+u)$ are 1 and $1/32$. Subtract.");
+  add("terminal-position","Forced differential equations",9,"For zero initial position and velocity, find the limiting position as x tends to infinity.",model("y″+3y′=6*e^(-x)"),"2",
+    "Set $v=y′$. Multiplication by $e^(3x)$ and integration with zero initial velocity give $v=3*(e^(-x)-e^(-3x))$.",
+    "Integrate the velocity over the positive half-line to obtain $3*(1-1/3)=2$.");
+  add("boundary-forcing","Forced differential equations",9,"The solution vanishes at zero and at π/2. Find its value at π/4.",model("y″+y=2"),"2-2*sqrt(2)",
+    "Add the constant particular solution to the homogeneous solution: $y=2+a*cos(x)+b*sin(x)$.",
+    "The two endpoints give $a=-2$ and $b=-2$. Evaluate at π/4.");
+  add("cycloid-centroid","Parametric curves and solids",9,"Find the x-coordinate of the centroid of the uniform region between one arch and the x-axis.",model("x=t-sin(t)","y=1-cos(t)","0≤t≤2pi"),"pi",
+    "Replacing t by $2pi-t$ preserves the height and replaces x by $2pi-x$.",
+    "The vertical line through π bisects each pair of reflected area elements, so the centroid lies on that line.");
+  add("travel-distance","Parametric curves and solids",9,"A particle moves along the x-axis. Find its total distance including reversals.",model("x=t^3-3t","-2≤t≤2"),"12",
+    "The velocity $3t^2-3$ changes sign at −1 and 1. The endpoint and turning-point positions in order are −2, 2, −2 and 2.",
+    "Add the three absolute displacements to get $4+4+4=12$.");
+  add("rose-petal","Polar curves",9,"Find the area outside the unit disk and inside the petal centered on the positive x-axis.",model("r=2*cos(3θ)"),"pi/9+sqrt(3)/6",
+    "The cap meets the unit circle at ±π/9. Symmetry cancels the one half in the polar area formula.",
+    "Integrate $4*cos(3θ)^2-1=1+2cos(6θ)$ from zero to π/9. The endpoint contribution is $pi/9+sin(2pi/3)/3$.");
+  add("spiral-sector","Polar curves",9,"Find the area between the first and second turns along rays from zero to π.",model("r=θ"),"3*pi^3",
+    "On each ray the radii are θ and $θ+2pi$. Half the difference of squares is $2pi*θ+2pi^2$.",
+    "Integrate from zero to π to obtain $pi^3+2pi^3$.");
   const topics=[
-    {id:"binomials",name:"Chebyshev binomial integrals",ids:["integer-power","integer-ratio","integer-sum","cube-ratio","cheb-count"]},
-    {id:"integrals",name:"Advanced integration",ids:["reciprocal","gaussian","hyperbolic","log-kernel"]},
-    {id:"sequences",name:"Sequences and convergence tests",ids:["sequence-limit","iteration","log-tail","absolute","root","telescoping"]},
-    {id:"expansions",name:"Power and Taylor series",ids:["radius","endpoints","series-sum","taylor","integrated-series","factorial","alternating-error"]},
-    {id:"odes",name:"Forced differential equations",ids:["resonance","mixed-forcing","repeated-root","dual-forcing"]},
-    {id:"parametric",name:"Parametric curves and solids",ids:["loop","second","cross-section","param-surface","external-tangent"]},
-    {id:"polar",name:"Polar curves",ids:["polar-lens","polar-length","polar-tangent","polar-offset"]}
+    {id:"binomials",name:"Chebyshev binomial integrals",ids:["integer-power","integer-ratio","integer-sum","cube-ratio","cheb-count","joint-test","inverse-bound"]},
+    {id:"integrals",name:"Advanced integration",ids:["reciprocal","gaussian","hyperbolic","log-kernel","log-moment","reflection-pair"]},
+    {id:"sequences",name:"Sequences and convergence tests",ids:["sequence-limit","iteration","log-tail","absolute","root","telescoping","product-limit","reciprocal-recurrence"]},
+    {id:"expansions",name:"Power and Taylor series",ids:["radius","endpoints","series-sum","taylor","integrated-series","factorial","alternating-error","ode-series","shifted-series"]},
+    {id:"odes",name:"Forced differential equations",ids:["resonance","mixed-forcing","repeated-root","dual-forcing","terminal-position","boundary-forcing"]},
+    {id:"parametric",name:"Parametric curves and solids",ids:["loop","second","cross-section","param-surface","external-tangent","cycloid-centroid","travel-distance"]},
+    {id:"polar",name:"Polar curves",ids:["polar-lens","polar-length","polar-tangent","polar-offset","rose-petal","spiral-sector"]}
   ];
   function deck(topic){
     const pool=topic.ids.slice(),ids=[];

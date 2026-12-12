@@ -126,6 +126,7 @@ function xpLine(){
 }
 function questionPrompt(q){
  const task=q.task?`<p class="question-task">${Formula.prose(q.task)}</p>`:"";
+ if(!q.prompt && !q.question) return task;
  return task+`<div class="prompt">${q.prompt || Formula.wrap(Formula.integral(q.question,q.bounds))}</div>`;
 }
 function submittedAnswer(answer){

@@ -196,6 +196,7 @@ const Curriculum = (() => {
   const chapterOf=id=>Number(id.split(".")[0]);
   const chapterOpen=(cleared,ch)=>Number.isInteger(ch) && ch>=0 && ch<titles.length && (ch===0 || cleared[ch-1]);
   addAdvancedCurriculum({sections,bank,challenges,titles,levelCost});
+  addMixedPractice(bank);
   function challengePool(chapter){
     return bank.filter(q=>q.section.startsWith(chapter+".") && q.rank>=challenges[chapter].minRank);
   }
@@ -207,21 +208,41 @@ const Curriculum = (() => {
     }
     const seen=new Set(), first=[], rest=[];
     for(const q of pool){
-      const family=q.id.replace(/(?:\/\d+)+$/,"");
+      const family=familyOf(q.id);
       (seen.has(family)?rest:first).push(q.id);
       seen.add(family);
     }
     return first.concat(rest).slice(0,challenges[chapter].size);
   }
+  const familyOf=id=>id.replace(/(?:\/-?\d+)+$/,"");
+  const recentFamilies=new Map();
   function draw(section,previous,streak=0){
-    const choices=bank.filter(q=>q.section===section && !q.challengeOnly && q.id!==previous);
+    const groups=new Map();
+    for(const q of bank.filter(q=>q.section===section && !q.challengeOnly)){
+      const family=familyOf(q.id);
+      if(!groups.has(family)) groups.set(family,[]);
+      groups.get(family).push(q);
+    }
+    const recent=recentFamilies.get(section) || [];
+    if(previous && groups.has(familyOf(previous)) && recent.at(-1)!==familyOf(previous)) recent.push(familyOf(previous));
+    const window=Math.min(4,groups.size-1);
+    const excluded=new Set(window?recent.slice(-window):[]);
+    const choices=[];
+    for(const [family,variants] of groups){
+      if(excluded.has(family)) continue;
+      const options=variants.length>1?variants.filter(q=>q.id!==previous):variants;
+      choices.push(options[Math.floor(Math.random()*options.length)]);
+    }
     const boost=Math.min(streak,10)/10;
     const weight=q=>1+(q.rank-1)*boost;
     const total=choices.reduce((sum,q)=>sum+weight(q),0);
     let ticket=Math.random()*total;
     for(const q of choices){
       ticket-=weight(q);
-      if(ticket<0) return q;
+      if(ticket<0 || q===choices.at(-1)){
+        recentFamilies.set(section,[...recent.slice(-3),familyOf(q.id)]);
+        return q;
+      }
     }
     return choices.at(-1);
   }
