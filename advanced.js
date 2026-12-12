@@ -13,8 +13,8 @@ function addAdvancedCurriculum({sections,bank,challenges,titles,levelCost}){
     ["Mixed Integration Practice","Technique Recognition","Combining Methods","Comprehensive Practice"],
     ["Applications of Integration","Parametric and Polar Curves","Area Between Curves","Volumes of Revolution","Arc Length","Surface Area of Revolution"]
   ];
-  let level=11;
   chapters.forEach(([title,...units],index)=>{
+    let level=sections.at(-1).level+2;
     const chapter=index+2;
     titles.push(title);
     units.forEach((name,i)=>{

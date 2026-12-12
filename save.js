@@ -102,7 +102,7 @@ const Saves = (() => {
       const pool=new Set(Curriculum.challengePool(ch).map(q=>q.id));
       // An existing Chapter 1 run could start at Level 9 before v0.9.0.
       // Keep its deck through subsequent saves until the player can resume it.
-      const earliestSavedLevel=ch===1 ? 9 : level;
+      const earliestSavedLevel=ch===1 ? 9 : level-ch;
       if(!run || !Curriculum.chapterOpen(cleared,ch) || progress(adjustedXP).level<earliestSavedLevel ||
          !Array.isArray(run.ids) || run.ids.length!==size || new Set(run.ids).size!==size ||
          !run.ids.every(id=>pool.has(id)) || !count(run.index) || run.index>=size ||

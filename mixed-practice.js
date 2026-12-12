@@ -1,8 +1,80 @@
 function addMixedPractice(bank){
-  function add(section,family,rank,task,answer,solution){
-    bank.push({section,id:section+"/"+family,rank,task,answer,kind:"scalar",
+  function add(section,family,rank,task,answer,solution,challengeOnly=false){
+    bank.push({section,id:section+"/"+family,rank,task,answer,challengeOnly,kind:"scalar",
       steps:[[solution,Formula.render(answer)]]});
   }
+  add("0.2","folded-wave",7,
+    "Find the area under $abs(sin(x)+cos(x))$ from zero to π.","2*sqrt(2)",
+    "The sum changes sign at $3pi/4$. Its primitive is $sin(x)-cos(x)$. The first arc contributes $sqrt(2)+1$ and the reflected last arc contributes $sqrt(2)-1$.",true);
+  add("0.3","triple-tone",8,
+    "Integrate $sin(2x)*sin(3x)*cos(x)$ from zero to π.","pi/4",
+    "The first two factors give half the difference of $cos(x)$ and $cos(5x)$. The mixed cosine product integrates to zero by product-to-sum. Half the integral of the squared cosine gives π/4.",true);
+  add("1.2","moving-window",9,
+    "F is the integral of $ln(1+t^2)$ from x to $x^2$. Find $F″(1)$.","2*ln(2)+3",
+    "The endpoint rule gives $F′(x)=2x*ln(1+x^4)-ln(1+x^2)$. Differentiate again. At one the three terms contribute $2ln(2)$, 4 and −1.",true);
+  add("1.5","recover-weight",9,
+    "For every positive x, the integral of $t*f(t)$ from 1 to x equals $x^2*ln(x)$. Find the integral of f from 1 to e.","e+1",
+    "Differentiate to get $x*f(x)=2x*ln(x)+x$. Divide by x and use the primitive $2x*ln(x)-x$. Its endpoint values are e and −1.",true);
+  add("2.1","mesh-bias",8,
+    "On the unit interval, let M be the n-panel midpoint sum for $x^2$. Find the limit of $n^2$ times the difference between one third and M as n grows.","1/12",
+    "On a panel of width h centered at c, integrate $(c+u)^2$ over symmetric limits. The odd term cancels and the midpoint error is $h^3/12$. Sum over n panels with $h=1/n$.",true);
+  add("2.3","log-product",9,
+    "Take the product of $e^((k/n)*ln(1+k/n)/n)$ over k from 1 to n. Find its limit.","e^(1/4)",
+    "The logarithm is a Riemann sum for $x*ln(1+x)$ on the unit interval. Integration by parts gives $ln(2)/2$ minus half the integral of $x^2/(1+x)$. Divide to obtain $x-1+1/(1+x)$, whose integral is $ln(2)-1/2$. Exponentiate.",true);
+  add("3.2","log-layers",8,
+    "Evaluate the integral of $ln(ln(x))/(x*ln(x))$ from e to $e^(e^2)$.","2",
+    "Set $u=ln(x)$ and then $v=ln(u)$. The limits for v are zero and two, and the transformed integral is that of v.",true);
+  add("3.3","turning-map",9,
+    "Integrate $abs(2x-2)*e^(x^2-2x)$ from zero to three.","1+e^3-2/e",
+    "Set $u=x^2-2x$. The absolute derivative requires splitting at the turning point 1. Integrate the exponential over u from −1 to 0 for the first piece and from −1 to 3 for the second.",true);
+  add("4.1","radical-moment",9,
+    "Integrate $x^4/sqrt(4-x^2)$ from zero to two.","3*pi",
+    "Set $x=2sin(t)$, giving $16sin(t)^4$ from zero to π/2. Twice applying the half-angle formula gives $sin(t)^4=(3-4cos(2t)+cos(4t))/8$. Only the constant survives.",true);
+  add("4.2","tangent-moment",9,
+    "Integrate $x^2/(1+x^2)^3$ from zero to infinity.","pi/16",
+    "Set $x=tan(t)$. The transformed product is $sin(t)^2*cos(t)^2=(1-cos(4t))/8$. Evaluate from zero to the limiting angle π/2.",true);
+  add("5.2","third-log",9,
+    "Integrate $x*ln(x)^3$ from zero to one.","-3/8",
+    "For an integer k above zero, integration by parts lowers the log power by one and multiplies the integral by $-k/2$. The boundary terms vanish. Apply this for 3, 2 and 1, then multiply by the base integral $1/2$.",true);
+  add("5.3","cyclic-moment",9,
+    "Evaluate the integral of $x*e^x*cos(x)$ from zero to π.","-(pi*e^pi)/2",
+    "A primitive of the exponential cosine is $e^x*(sin(x)+cos(x))/2$. Integrate by parts with the derivative on x. The remainder has primitive $e^x*sin(x)/2$, which vanishes at both endpoints.",true);
+  add("6.1","even-powers",9,
+    "Integrate $sin(x)^4*cos(x)^2$ from zero to π/2.","pi/32",
+    "Write the integrand as the fourth sine power minus the sixth. By integration by parts, the integral of an even sine power k on this interval is $(k-1)/k$ times that for power k−2. The fourth and sixth integrals are $3pi/16$ and $5pi/32$.",true);
+  add("6.2","sec-fifth",9,
+    "Integrate $sec(x)^5$ from zero to π/4.","7*sqrt(2)/8+3*ln(1+sqrt(2))/8",
+    "Integrating by parts with $dv=sec(x)^2 dx$ reduces the fifth-power integral to the endpoint term $sec(x)^3*tan(x)/4$ plus three quarters of the cubic integral. The cubic integral is $(sqrt(2)+ln(1+sqrt(2)))/2$. Combine terms.",true);
+  add("7.3","two-double-poles",9,
+    "Integrate $1/(x^2*(x+1)^2)$ from 1 to 2.","2/3+2*ln(3/4)",
+    "Decompose into $1/x^2+1/(x+1)^2-2/x+2/(x+1)$. The reciprocal squares contribute $1/2+1/6$. The logarithms contribute $2ln(3/4)$.",true);
+  add("7.1","conjugate-quadratics",9,
+    "Integrate $(1+x^2)/(1+x^4)$ from zero to one.","pi/(2*sqrt(2))",
+    "For positive x set $u=x-1/x$. Division by $x^2$ transforms the integral to that of $1/(u^2+2)$ from negative infinity to zero. Evaluate the arctangent at both limits.",true);
+  add("8.1","half-angle-square",9,
+    "Integrate $1/(1+sin(x))^2$ from zero to π/2.","2/3",
+    "With $u=tan(x/2)$ the integrand becomes $2*(1+u^2)/(1+u)^4$ on the unit interval. Shift to $v=1+u$. A primitive is $-2/v+2/v^2-4/(3v^3)$. Subtract its values at one and two.",true);
+  add("8.3","weighted-reflection",10,
+    "Evaluate the integral of $x/(sin(x/2)+cos(x/2))^2$ from zero to π.","pi",
+    "Reflection about π/2 swaps the sine and cosine. Adding the reflected integral replaces x by π. The unweighted integrand equals $1/(1+sin(x))$. The half-angle substitution transforms it to $2/(1+u)^2$ from zero to infinity, with integral 2. Multiply by π/2.",true);
+  add("9.2","two-singularities",9,
+    "Integrate $1/sqrt(x*(1-x))$ from zero to one.","pi",
+    "Split at one half before taking either endpoint limit. Set $x=sin(t)^2$ on each piece. The transformed integrand is 2, and the intervals meet at π/4. Both pieces converge and together span zero to π/2.",true);
+  add("9.4","critical-log",10,
+    "How many integers k from −3 through 6 make the integral of $1/(x*ln(x)^k)$ from 1 to e plus the integral of $1/(x*ln(x)^(k+3))$ from e to infinity converge?","2",
+    "Put $u=ln(x)$ in both integrals. The condition at zero is $k<1$, and at infinity it is $k+3>1$. Their intersection contains −1 and 0.",true);
+  add("10.2","nested-parts",9,
+    "Integrate $x^3*arctan(x^2)$ from zero to one.","pi/8-1/4",
+    "Set $u=x^2$. The result is half the integral of $u*arctan(u)$. By parts this is $pi/16$ minus one quarter of the integral of $u^2/(1+u^2)$. The latter integral is $1-pi/4$.",true);
+  add("10.3","tail-cancellation",10,
+    "Evaluate the integral of $1/(x*(1+x))-1/(x*(1+2x))$ from zero to infinity.","ln(2)",
+    "Combine the fractions before taking limits. The difference equals $1/((1+x)*(1+2x))$. A primitive is $ln(1+2x)-ln(1+x)$. Its endpoint values are ln(2) and zero.",true);
+  add("11.3","split-washers",9,
+    "Rotate the region between $y=x^2$ and $y=4$ for $0≤x≤2$ about $y=1$. Find the volume.","(18-38/15)*pi",
+    "For $0≤x≤1$ the slice crosses the axis and gives a disk of radius 3. From 1 to 2 subtract the hole of radius $x^2-1$. The volume divided by π is 18 minus the integral of $(x^2-1)^2$ from 1 to 2. Evaluate $x^5/5-2x^3/3+x$ at the endpoints.",true);
+  add("11.5","parametric-shell-area",10,
+    "Revolve $x=t^2$, $y=2t^3/3$ about the y-axis for $0≤t≤1$. Find the surface area.","2*pi*(2^(5/2)/5-2^(3/2)/3+2/15)*2",
+    "The speed is $2t*sqrt(1+t^2)$. Multiplying by $2pi*t^2$ and setting $u=1+t^2$ gives $2pi$ times the integral of $u^(3/2)-u^(1/2)$ from 1 to 2. Evaluate the power primitives.",true);
   add("0.1","initial-value",2,
     "Find F(2) given $F′(x)=3x^2-2$ and $F(0)=4$.","8",
     "Integrating gives $F(x)=x^3-2x+C$. The initial value gives $C=4$. Substitute 2.");
