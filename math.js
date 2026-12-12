@@ -163,7 +163,7 @@ const Formula = (() => {
   }
   const fence=s=>"<mrow><mo>(</mo>"+s+"<mo>)</mo></mrow>";
   const prec={"+":1,"-":1,"*":2,neg:3,"^":4};
-  const trigFunctions=new Set(["sin","cos","tan","cot","sec","csc"]);
+  const powerOnName=new Set(["sin","cos","tan","cot","sec","csc","ln"]);
   function functionMarkup(name,arg,exponent){
     let label="<mi mathvariant='normal'>"+name+"</mi>";
     if(exponent) label="<msup>"+label+markup(exponent)+"</msup>";
@@ -190,10 +190,10 @@ const Formula = (() => {
     if(k==="abs") return "<mrow><mo>|</mo>"+markup(a)+"<mo>|</mo></mrow>";
     if(k==="^"){
       // Reserve function-name superscripts for positive integer powers; tan⁻¹ denotes arctan.
-      if(trigFunctions.has(a[0]) && b[0]==="num" && Number.isInteger(b[1]) && b[1]>0)
+      if(powerOnName.has(a[0]) && b[0]==="num" && Number.isInteger(b[1]) && b[1]>0)
         s=functionMarkup(a[0],a[1],b);
       else {
-        const base=a[0]==="/" || trigFunctions.has(a[0]) ? fence(markup(a)) : markup(a,5);
+        const base=a[0]==="/" || powerOnName.has(a[0]) ? fence(markup(a)) : markup(a,5);
         s="<msup>"+base+markup(b)+"</msup>";
       }
     }
