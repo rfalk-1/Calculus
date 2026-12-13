@@ -54,9 +54,15 @@ function desk(){
  const challengeLabel=level<c.level?"Unlocks at Level "+c.level:run?`Resume · ${run.index} / ${c.size} answered`:`${c.size} questions · Perfect clear +${c.bonus} XP`;
  const chapterNav=chapterTitles.map((title,ch)=>`<option value="${ch}" ${ch===selectedChapter?"selected":""} ${chapterOpen(ch)?"":"disabled"}>Chapter ${ch} · ${title}${player.cleared[ch]?" ✓":chapterOpen(ch)?"":" · Locked"}</option>`).join("");
  return page(`${previous()}<h1>Study desk</h1><label class="chapter-picker">Chapter<select id="chapter-picker">${chapterNav}</select></label>${player.cleared.at(-1)?`<p class="run-score">Course complete · All 12 chapters cleared</p>`:""}<div class="dashboard-grid"><section class="study"><span class="meta">Chapter <span class="chapter-number">${selectedChapter}</span></span><h2>${chapterTitles[selectedChapter]}</h2><div class="section-list">${choices}<button class="section-choice" data-act="challenge-${selectedChapter}" ${level<c.level?"disabled":""}>${icon("play")}<span><strong>Chapter challenge${player.cleared[selectedChapter]?" ✓":""}</strong><small>${challengeLabel}</small></span></button></div></section>
- <div><div class="actions">${button("events",FinalRC.phase()==="past"?"Past events":"Events","secondary","calendar")}</div><section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}${taskRow("challenge","Clear one challenge")}</section>${player.equipped?`<figure class="featured-card">${CharacterCards.portrait(player.equipped)}<figcaption>${player.equipped}</figcaption></figure>`:""}</div></div>
+ <div><div class="actions">${button("events",FinalRC.phase()==="past"?"Past events":"Events","secondary","calendar")}${button("codes","Redeem code")}</div><section class="tasks"><h2>Daily tasks</h2>${taskRow("login","Daily login")}${taskRow("practice","Finish one practice")}${taskRow("challenge","Clear one challenge")}</section>${player.equipped?`<figure class="featured-card">${CharacterCards.portrait(player.equipped)}<figcaption>${player.equipped}</figcaption></figure>`:""}</div></div>
  <div class="profile"><span class="stat"><small>Level</small><b>${level}</b></span><span class="meter" aria-hidden="true"><i style="width:${100*earned/required}%"></i></span>
  <span class="stat"><small>Level XP</small><b>${earned} / ${required}</b></span><span class="stat"><small>Win streak</small><b>${player.streak}</b></span>${button("pool","Draw pool","secondary end")}${button("backpack","Backpack","secondary","bag")}${button("export","Export save","link","disk")}</div>`,false);
+}
+function codes(){
+ return page(`${previous("desk","Study desk")}${xpLine()}<h1>Redeem code</h1>
+ <form id="code-form"><label class="answer" for="reward-code">Reward code</label>
+ <input id="reward-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+ <div class="actions"><button type="submit" class="primary">Redeem</button><span id="code-status" role="status"></span></div></form>`);
 }
 function events(){
  const past=FinalRC.phase()==="past";
@@ -184,7 +190,7 @@ function loadView(){
 }
 function render(){
  observer?.disconnect();
- const views={menu,instruction:instructions,desk,events,eventShop,finalRC:eventPage,backpack,pool:poolView,quiz,review,load:loadView};
+ const views={menu,instruction:instructions,desk,codes,events,eventShop,finalRC:eventPage,backpack,pool:poolView,quiz,review,load:loadView};
  app.innerHTML=views[screen]();
  document.querySelector(".chapterfoot").innerHTML=`<i></i>Chapter ${selectedChapter} <span class="slash">/</span> <span>${chapterTitles[selectedChapter]}</span>`;
  if(screen==="menu"){
@@ -241,6 +247,7 @@ async function action(id){
    }
    return;
  }
+ if(id==="codes"){go("codes");document.getElementById("reward-code").focus();return}
  if(id==="pool"){drawResult="";go("pool");return}
  if(id==="backpack"){packTab="items";go("backpack");return}
  if(screen==="pool" && id.startsWith("draw-")){
@@ -315,6 +322,21 @@ app.addEventListener("input",e=>{
 });
 app.addEventListener("submit",e=>{
  e.preventDefault();
+ if(screen==="codes" && e.target.id==="code-form"){
+   const code=document.getElementById("reward-code").value.trim();
+   const status=document.getElementById("code-status");
+   if(code!=="rfalk_honors_calculus_II_4.0"){
+     status.textContent="Invalid code.";
+     return;
+   }
+   guarded(async()=>{
+     status.textContent="";
+     await activeUpdate(s=>{s.xp+=100});
+     updateXpLine();
+     status.textContent="Redeemed · +100 XP";
+   });
+   return;
+ }
  if(screen!=="quiz")return;
  const answer=document.getElementById("answer").value.trim();
  if(!answer)return;
@@ -349,7 +371,7 @@ function refresh(){
 window.addEventListener("storage",e=>{
  if(e.key!==Saves.key && e.key!==null)return;
  if(screen==="load"){render();return}
- if(!["quiz","review","desk","events","finalRC","eventShop","backpack","pool"].includes(screen))return;
+ if(!["quiz","review","codes","desk","events","finalRC","eventShop","backpack","pool"].includes(screen))return;
  try{
    const latest=Saves.read();
    if(!latest || latest.id!==player.id){go("menu");return}
