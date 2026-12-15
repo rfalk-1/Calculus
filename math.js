@@ -5,15 +5,22 @@ const Formula = (() => {
   const inverse = {sin:"arcsin", cos:"arccos", tan:"arctan"};
   // Symbols used only by authored lesson text, outside the answer grammar.
   const lessonSymbol=/^(?:[abcfFghknrtuvyOθ∞][′″‴]?|d[xutvθ])$/;
-  function parse(source,lesson=false) {
+  function parse(source,lesson=false,ode=false) {
     if (source.length > 350) throw Error("Length");
+    if(ode) source=source.replace(/([xe])([Cc])(?=_?[12]|_\{[12]\})/g,"$1 $2");
     const input = source.trim().replace(/^\$(.*)\$$/,"$1").replace(/\\(?:left|right)(?![a-z])/g,"")
       .replace(/\\(?:cdot|times)(?![a-zA-Z])|[×·⋅]/g,"*").replace(/\\(?:lvert|rvert|vert)\b/g,"|")
       .replace(/\\(?:mathrm|operatorname)\{(C|e|sin|cos|tan|cot|sec|csc|arcsin|arctan|ln|exp|abs)\}/g," $1 ")
       .replace(/\\[,;! ]|\\(?:quad|qquad)\b/g," ").replace(/−/g,"-").replace(/π/g,"\\pi");
     const tokens = [];
     const lex = /\s+|\\[a-zA-Z]+|[a-zA-Zθ]+[′″‴]?|∞|\d+(?:\.\d*)?|\.\d+|[-+*/^(){}|]/gy;
+    const parameter=/[Cc](?:_\{([12])\}|_?([12]))(?!\d)/y;
     for (let i=0; i<input.length;) {
+      if(ode){
+        parameter.lastIndex=i;
+        const p=parameter.exec(input);
+        if(p){tokens.push("C"+(p[1]||p[2]));i=parameter.lastIndex;continue}
+      }
       lex.lastIndex=i;
       const match=lex.exec(input);
       if (!match) throw Error("Token");
@@ -48,9 +55,11 @@ const Formula = (() => {
       if(eat("(")) return group(")",false);
       if(eat("|")) return op("abs",group("|",true));
       const t=tokens[i++];
+      if(ode && (t==="C1" || t==="C2")) return op("parameter",Number(t[1]));
+      if(ode && t==="C") throw Error("Use C_1 or C_2");
       if(t==="x" || t==="C" || t==="pi" || t==="e") return op(t);
       if(lesson && t && lessonSymbol.test(t)){
-        if(/^[fFgOh]/.test(t) && peek()==="(") return op("call",t,arg());
+        if(/^[fFgOhy]/.test(t) && peek()==="(") return op("call",t,arg());
         return op("symbol",t);
       }
       if(t && /^(?:\d|\.)/.test(t)) return op("num",Number(t));
@@ -101,6 +110,7 @@ const Formula = (() => {
     if(k==="num") return [a,0];
     if(k==="x") return [x,1];
     if(k==="C") return [c,0];
+    if(k==="parameter") return [c[a-1],0];
     if(k==="pi") return [Math.PI,0];
     if(k==="e") return [Math.E,0];
     const [u,du]=dual(a,x,c);
@@ -176,6 +186,7 @@ const Formula = (() => {
   }
   function markup(n,outer=0){
     const [k,a,b]=n;
+    if(k==="parameter") return "<msub><mi>C</mi><mn>"+a+"</mn></msub>";
     if(k==="symbol" || k==="call"){
       if(a.startsWith("d")) return "<mrow><mi mathvariant='normal'>d</mi><mi>"+a[1]+"</mi></mrow>";
       const base="<mi>"+a[0]+"</mi>";
@@ -254,5 +265,45 @@ const Formula = (() => {
       });
     }catch{return false}
   }
-  return {parse,correct,correctValue,correctExpression,body,lessonBody:s=>typeset(s,0,true),wrap,integral,prose,render:s=>wrap(scalarBody(s))};
+  const parseODE=s=>parse(s,false,true);
+  const renderODE=s=>wrap(markup(displayTree(parseODE(s))));
+  // A general solution must span the full two-parameter affine family.
+  function linearParameters(tree){
+    if(!contains(tree,"parameter")) return true;
+    const [op,a,b]=tree;
+    if(op==="parameter") return true;
+    if(op==="neg") return linearParameters(a);
+    if(op==="+" || op==="-") return linearParameters(a) && linearParameters(b);
+    if(op==="*") return !(contains(a,"parameter") && contains(b,"parameter")) && linearParameters(a) && linearParameters(b);
+    return op==="/" && !contains(b,"parameter") && linearParameters(a);
+  }
+  function correctODE(answer,expected){
+    try{
+      const actual=parseODE(answer),target=parseODE(expected);
+      if(!linearParameters(actual)) return false;
+      const samples=[[0,0],[1,0],[0,1]];
+      const sub=([x,y],[u,v])=>[x-u,y-v];
+      const det=([x,y],[u,v])=>x*v-y*u;
+      function initialData(tree){
+        const [p,a,b]=samples.map(c=>dual(tree,0,c));
+        return [p,sub(a,p),sub(b,p)];
+      }
+      const [p,a,b]=initialData(target),[,u,v]=initialData(actual);
+      if(!(Math.abs(det(u,v))>1e-12*Math.hypot(...u)*Math.hypot(...v))) return false;
+      // Match each trial's initial value and slope in the reference basis.
+      // This accepts swapped or rescaled constants and shifted particular solutions.
+      const probes=[-1.3,-0.67,-0.21,0.31,0.83,1.4];
+      for(let i=0;i<5;i++) probes.push(Math.random()*2-1);
+      return samples.every(c=>{
+        const delta=sub(dual(actual,0,c),p);
+        const ref=[det(delta,b)/det(a,b),det(a,delta)/det(a,b)];
+        return probes.every(x=>{
+          const given=dual(actual,x,c);
+          return dual(target,x,ref).every((value,i)=>Number.isFinite(value) && Number.isFinite(given[i]) &&
+            Math.abs(given[i]-value)<=1e-8*Math.max(1,Math.abs(value)));
+        });
+      });
+    }catch{return false}
+  }
+  return {parse,correct,correctValue,correctExpression,correctODE,renderODE,body,lessonBody:s=>typeset(s,0,true),wrap,integral,prose,render:s=>wrap(scalarBody(s))};
 })();

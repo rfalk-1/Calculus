@@ -55,12 +55,6 @@ const FinalRC = (() => {
   add("integrated-series","Integrating power series",9,"Find the coefficient of the twenty-second power in the Maclaurin expansion of this integral.",M.wrap(M.integral("arctan(x^2)/x",["0","x"],"t")),"-1/242",
     "The integrand has a removable singularity at zero. The arctangent expansion gives powers of t of degree $4k+1$ after division by t.",
     "Integration from zero produces only degrees $4k+2$. Degree 22 requires $k=5$. Its coefficient is $(-1)^5/(11*22)$.");
-  add("resonance","Resonant differential equations",10,"The solution and its first derivative vanish at zero. Find the value of y at π.",model("y″+4y′+5y=e^(-2x)*sin(x)"),"pi*e^(-2*pi)/2",
-    "Set $y=e^(-2x)*u$. Substitution gives $u″+u=sin(x)$ with zero initial position and velocity.",
-    "A resonant particular solution is $-x*cos(x)/2$. Adding $sin(x)/2$ enforces the initial derivative. Evaluate at π and restore the exponential.");
-  add("mixed-forcing","Forced differential equations",10,"Find the coefficient of the cosine term in the steady periodic response.",model("y″+2y′+5y=3*cos(2x)+sin(2x)"),"-1/17",
-    "Use a cosine coefficient a and a sine coefficient b at frequency 2. Matching the cosine and sine terms gives $a+4b=3$ and $b-4a=1$.",
-    "Substitute $b=1+4a$ into the first equation. The homogeneous response decays, so the periodic coefficient is $-1/17$.");
   add("loop","Parametric loops",9,"Find the area enclosed by the loop.",model("x=t^2","y=t^3-4t"),"256/15",
     "The loop meets itself at $t=-2$ and $t=2$. For $0≤x≤4$ its upper and lower branches have heights of opposite sign and magnitude $sqrt(x)*(4-x)$.",
     "Integrate $2sqrt(x)*(4-x)$ from 0 to 4. Its primitive is $16x^(3/2)/3-4x^(5/2)/5$.");
@@ -94,12 +88,6 @@ const FinalRC = (() => {
   add("cube-ratio",cheb,9,"Evaluate by rationalizing the binomial.",integral("x^3/(1+x^2)^(2/3)","0","sqrt(7)"),"33/8",
     "Set $u=(1+x^2)^(1/3)$, so $x^2=u^3-1$ and $2x dx=3u^2 du$. The limits become 1 and 2.",
     "Integrate $3*(u^3-1)/2$ between these limits to obtain $3*(15/4-1)/2$.");
-  add("repeated-root","Repeated-root resonance",9,"The solution and its first derivative vanish at zero. Find y at 1.",model("y″-4y′+4y=x*e^(2x)"),"e^2/6",
-    "Writing $y=e^(2x)*u$ reduces the equation to $u″=x$. The initial conditions give zero for u and its derivative at zero.",
-    "Integrate twice to get $u=x^3/6$. Restore the exponential and evaluate at one.");
-  add("dual-forcing","Superposition",10,"The solution and its first derivative vanish at zero. Find y at π.",model("y″+y=cos(x)+cos(2x)"),"-2/3",
-    "The resonant term gives $x*sin(x)/2$. A particular solution for the other term is $-cos(2x)/3$.",
-    "Their sum has initial value −1/3 and zero derivative. Add $cos(x)/3$ and evaluate at π.");
   add("log-kernel","Rationalizing radicals",9,"Evaluate the improper integral.",integral("1/(sqrt(x)*(1+sqrt(x))*(2+sqrt(x)))","0","4"),"2*ln(3/2)",
     "Set $u=sqrt(x)$. The new limits are 0 and 2, and the integrand is $2/((u+1)*(u+2))$.",
     "Integrate $2/(u+1)-2/(u+2)$ to obtain $2ln((u+1)/(u+2))$. Take the difference of its endpoint values.");
@@ -142,12 +130,6 @@ const FinalRC = (() => {
   add("shifted-series","Power and Taylor series",9,"Find the coefficient of the fourth power of (x − 1) in the Taylor expansion about one.",model("f(x)=1/(x*(x+1))"),"31/32",
     "Split the function into $1/x-1/(x+1)$ and set $u=x-1$.",
     "The fourth-degree coefficients of $1/(1+u)$ and $1/(2+u)$ are 1 and $1/32$. Subtract.");
-  add("terminal-position","Forced differential equations",9,"For zero initial position and velocity, find the limiting position as x tends to infinity.",model("y″+3y′=6*e^(-x)"),"2",
-    "Set $v=y′$. Multiplication by $e^(3x)$ and integration with zero initial velocity give $v=3*(e^(-x)-e^(-3x))$.",
-    "Integrate the velocity over the positive half-line to obtain $3*(1-1/3)=2$.");
-  add("boundary-forcing","Forced differential equations",9,"The solution vanishes at zero and at π/2. Find its value at π/4.",model("y″+y=2"),"2-2*sqrt(2)",
-    "Add the constant particular solution to the homogeneous solution: $y=2+a*cos(x)+b*sin(x)$.",
-    "The two endpoints give $a=-2$ and $b=-2$. Evaluate at π/4.");
   add("cycloid-centroid","Parametric curves and solids",9,"Find the x-coordinate of the centroid of the uniform region between one arch and the x-axis.",model("x=t-sin(t)","y=1-cos(t)","0≤t≤2pi"),"pi",
     "Replacing t by $2pi-t$ preserves the height and replaces x by $2pi-x$.",
     "The vertical line through π bisects each pair of reflected area elements, so the centroid lies on that line.");
@@ -160,12 +142,96 @@ const FinalRC = (() => {
   add("spiral-sector","Polar curves",9,"Find the area between the first and second turns along rays from zero to π.",model("r=θ"),"3*pi^3",
     "On each ray the radii are θ and $θ+2pi$. Half the difference of squares is $2pi*θ+2pi^2$.",
     "Integrate from zero to π to obtain $pi^3+2pi^3$.");
+  // MATH1560J lectures 13–14, HW 4.11, MidRC Part 2 and Final RC exercise 2.
+  // Keep the original six IDs so saved runs and first clears remain valid.
+  const odeIds=[];
+  function ode(id,section,rank,equation,initial,answer,...work){
+    const task=initial
+      ? "Find $y(x)$ given $y(0)="+initial[0]+"$ and $y′(0)="+initial[1]+"$."
+      : "Find the real general solution. Use "+M.renderODE("C_1")+" and "+M.renderODE("C_2")+" as independent constants.";
+    const result=initial ? M.render(answer) : M.renderODE(answer);
+    const [left,right]=equation.split("=");
+    const prompt='<div class="ode-model">'+M.wrap(M.lessonBody(left)+"<mo>=</mo>")+model(right)+'</div>';
+    odeIds.push(id);
+    bank.push({id,section:"ODE · "+section,rank,task,prompt,
+      answer,kind:initial?"expression":"ode",
+      steps:[...work.map(line=>[line,""]),[initial?"The initial conditions give":"The real general solution is",result]]});
+  }
+  ode("final-mixed","Mixed forcing",10,"y″+6y′+13y=e^(-3x)*sin(2x)+cos(2x)",null,
+    "e^(-3x)*(C_1*cos(2x)+C_2*sin(2x)-x*cos(2x)/4)+cos(2x)/25+4*sin(2x)/75",
+    "The characteristic equation $(r+3)^2+4=0$ gives the real homogeneous part $e^(-3x)*(a*cos(2x)+b*sin(2x))$.",
+    "For the first forcing term, set $y=e^(-3x)*u$. Then $u″+4u=sin(2x)$. Resonance requires a factor of $x$. Substituting $u=k*x*cos(2x)$ gives $-4k=1$.",
+    "For the second term, substitute $f*cos(2x)+g*sin(2x)$. The coefficients satisfy $9f+12g=1$ and $9g-12f=0$, so $f=1/25$ and $g=4/75$. Add both particular solutions to the homogeneous part.");
+  ode("resonance","Damped resonance",9,"y″+4y′+5y=e^(-2x)*sin(x)",[0,0],
+    "e^(-2x)*(sin(x)-x*cos(x))/2",
+    "The characteristic polynomial is $(r+2)^2+1$. Set $y=e^(-2x)*u$ to obtain $u″+u=sin(x)$. Both initial values for $u$ are zero.",
+    "Since $sin(x)$ is a homogeneous solution, try $k*x*cos(x)$. Substitution gives $-2k=1$.",
+    "Thus $u=a*cos(x)+b*sin(x)-x*cos(x)/2$. At zero the value is $a$ and the slope is $b-1/2$, giving $a=0$ and $b=1/2$. Restore the exponential.");
+  ode("mixed-forcing","Undetermined coefficients",9,"y″+2y′+5y=3*cos(2x)+sin(2x)",null,
+    "e^(-x)*(C_1*cos(2x)+C_2*sin(2x))+(13*sin(2x)-cos(2x))/17",
+    "From $(r+1)^2+4=0$, the homogeneous part is $e^(-x)*(a*cos(2x)+b*sin(2x))$. The forcing lacks the exponential factor, so there is no resonance.",
+    "Try $f*cos(2x)+g*sin(2x)$. Matching coefficients gives $f+4g=3$ and $g-4f=1$.",
+    "Insert $g=1+4f$ into the first equation to get $17f=-1$. Thus $g=13/17$. Add this particular solution to the homogeneous part.");
+  ode("repeated-root","Double resonance",9,"y″-4y′+4y=x*e^(2x)",null,
+    "e^(2x)*(C_1+C_2*x+x^3/6)",
+    "The characteristic equation $(r-2)^2=0$ has a double root. Its two homogeneous solutions are $e^(2x)$ and $x*e^(2x)$.",
+    "Set $y=e^(2x)*u$. The left side reduces to $e^(2x)*u″$, so $u″=x$.",
+    "Integrating twice gives $u′=x^2/2+b$ and $u=x^3/6+b*x+a$. Multiply by $e^(2x)$.");
+  ode("dual-forcing","Superposition",9,"y″+y=cos(x)+cos(2x)",[0,0],
+    "x*sin(x)/2+(cos(x)-cos(2x))/3",
+    "The homogeneous basis is $cos(x)$ and $sin(x)$. For the resonant first term, substituting $a*x*sin(x)$ yields $2a*cos(x)$, hence $a=1/2$.",
+    "The second term gives $-3b*cos(2x)=cos(2x)$ for the trial $b*cos(2x)$. Thus $b=-1/3$.",
+    "The sum of the two particular solutions has value $-1/3$ and slope zero at the origin. Add $cos(x)/3$ to meet both conditions.");
+  ode("terminal-position","Zero characteristic root",8,"y″+3y′=6*e^(-x)",[0,0],
+    "2-3*e^(-x)+e^(-3x)",
+    "Factoring $r*(r+3)=0$ gives the homogeneous part $a+b*e^(-3x)$, including the constant mode.",
+    "For $k*e^(-x)$ the coefficient on the left is $-2k$. Thus $k=-3$.",
+    "The value and slope at zero give $a+b-3=0$ and $-3b+3=0$. Hence $b=1$ and $a=2$.");
+  ode("boundary-forcing","Constant forcing",8,"y″+y=2",[0,-2],
+    "2-2*cos(x)-2*sin(x)",
+    "The roots of $r^2+1=0$ give the basis $cos(x)$ and $sin(x)$. A constant trial gives the particular solution $2$.",
+    "Write $y=2+a*cos(x)+b*sin(x)$. The first condition gives $2+a=0$. Since $y′=-a*sin(x)+b*cos(x)$, the second gives $b=-2$.");
+  ode("hw-mixed","Mixed initial value problem",10,"y″+4y′+5y=e^(5x)+e^(-2x)*cos(x)",[1,2],
+    "e^(-2x)*(49*cos(x)/50+193*sin(x)/50+x*sin(x)/2)+e^(5x)/50",
+    "The characteristic polynomial $(r+2)^2+1$ has value $50$ at $r=5$. The first particular solution is $e^(5x)/50$.",
+    "For the remaining equation, set $y=e^(-2x)*u$. Then $u″+u=cos(x)$, so $u=a*cos(x)+b*sin(x)+x*sin(x)/2$. The last term contributes $cos(x)$ after substitution.",
+    "Restore the exponential and add the first particular solution. At zero, $a+1/50=1$ and $-2a+b+5/50=2$, giving $a=49/50$ and $b=193/50$.");
+  ode("hw-double","Repeated root with initial data",8,"y″+4y′+4y=e^(-2x)",[1,2],
+    "e^(-2x)*(1+4x+x^2/2)",
+    "The characteristic equation $(r+2)^2=0$ suggests $y=e^(-2x)*u$. Substitution leaves $u″=1$.",
+    "Integrate twice to get $u=a+b*x+x^2/2$. The original derivative is $y′=e^(-2x)*(u′-2u)$.",
+    "The initial data give $a=1$ and $b-2a=2$, hence $b=4$.");
+  ode("two-roots","Two resonant exponentials",9,"y″+y′-6y=5*e^(2x)+10*e^(-3x)",null,
+    "(C_1+x)*e^(2x)+(C_2-2x)*e^(-3x)",
+    "The characteristic equation factors as $(r-2)*(r+3)=0$. Both exponentials on the right are homogeneous solutions.",
+    "Applying the left side to $x*e^(r*x)$ gives $e^(r*x)*((r^2+r-6)*x+2r+1)$. At a root only the factor $2r+1$ remains.",
+    "That factor is $5$ at $r=2$ and $-5$ at $r=-3$. Divide the forcing coefficients by these factors to obtain $x*e^(2x)-2x*e^(-3x)$. Add both homogeneous modes.");
+  ode("linear-exponential","Polynomial times exponential",10,"y″-y′-2y=(3x+2)*e^(2x)",null,
+    "C_1*e^(-x)+e^(2x)*(C_2+x^2/2+x/3)",
+    "The roots of $(r-2)*(r+1)=0$ are distinct. The factor $e^(2x)$ resonates once, so the polynomial trial needs an extra factor of $x$.",
+    "With $y=e^(2x)*u$, the equation becomes $u″+3u′=3x+2$. For $u=a*x^2+b*x$ the left side is $6a*x+2a+3b$.",
+    "Match $6a=3$ and $2a+3b=2$ to get $a=1/2$ and $b=1/3$. Restore the exponential and add the two homogeneous terms.");
+  ode("trig-polynomial","Resonant polynomial forcing",10,"y″+4y=x*cos(2x)",null,
+    "C_1*cos(2x)+C_2*sin(2x)+x^2*sin(2x)/8+x*cos(2x)/16",
+    "The equation $r^2+4=0$ gives $cos(2x)$ and $sin(2x)$. To produce the linear factor on the right under resonance, start with $a*x^2*sin(2x)$.",
+    "Differentiating twice and adding four times this trial gives $8a*x*cos(2x)+2a*sin(2x)$. Thus $a=1/8$.",
+    "Cancel the unwanted sine by adding $b*x*cos(2x)$, which contributes $-4b*sin(2x)$. Solve $2a-4b=0$ for $b=1/16$ and add the homogeneous part.");
+  ode("complex-shift","Exponential and trigonometric forcing",10,"y″-4y′+13y=e^(2x)*(cos(3x)+sin(x))",null,
+    "e^(2x)*(C_1*cos(3x)+C_2*sin(3x)+x*sin(3x)/6+sin(x)/8)",
+    "Complete the square to get $(r-2)^2+9=0$. Setting $y=e^(2x)*u$ gives $u″+9u=cos(3x)+sin(x)$.",
+    "The homogeneous basis for $u$ is $cos(3x)$ and $sin(3x)$. The trial $a*x*sin(3x)$ gives $6a*cos(3x)$, so $a=1/6$.",
+    "For the second term, $b*sin(x)$ gives $8b*sin(x)$, so $b=1/8$. Add all terms and multiply by $e^(2x)$.");
+  ode("real-ivp","Distinct real roots",8,"y″+y′-6y=0",[1,0],
+    "(2*e^(-3x)+3*e^(2x))/5",
+    "Factoring $r^2+r-6=(r+3)*(r-2)$ gives $y=a*e^(-3x)+b*e^(2x)$.",
+    "The value at zero gives $a+b=1$. Differentiating gives $y′=-3a*e^(-3x)+2b*e^(2x)$, so $-3a+2b=0$.",
+    "Substitute $b=1-a$ to find $5a=2$, hence $a=2/5$ and $b=3/5$.");
   const topics=[
     {id:"binomials",name:"Chebyshev binomial integrals",ids:["integer-power","integer-ratio","integer-sum","cube-ratio","cheb-count","joint-test","inverse-bound"]},
     {id:"integrals",name:"Advanced integration",ids:["reciprocal","gaussian","hyperbolic","log-kernel","log-moment","reflection-pair"]},
     {id:"sequences",name:"Sequences and convergence tests",ids:["sequence-limit","iteration","log-tail","absolute","root","telescoping","product-limit","reciprocal-recurrence"]},
     {id:"expansions",name:"Power and Taylor series",ids:["radius","endpoints","series-sum","taylor","integrated-series","factorial","alternating-error","ode-series","shifted-series"]},
-    {id:"odes",name:"Forced differential equations",ids:["resonance","mixed-forcing","repeated-root","dual-forcing","terminal-position","boundary-forcing"]},
+    {id:"odes",name:"ODE · Second-order linear equations",ids:odeIds},
     {id:"parametric",name:"Parametric curves and solids",ids:["loop","second","cross-section","param-surface","external-tangent","cycloid-centroid","travel-distance"]},
     {id:"polar",name:"Polar curves",ids:["polar-lens","polar-length","polar-tangent","polar-offset","rose-petal","spiral-sector"]}
   ];

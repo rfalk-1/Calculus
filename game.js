@@ -142,8 +142,15 @@ function questionPrompt(q){
  if(!q.prompt && !q.question) return task;
  return task+`<div class="prompt">${q.prompt || Formula.wrap(Formula.integral(q.question,q.bounds))}</div>`;
 }
+function answerExpression(answer){
+ return attempt.topic==="odes" ? answer.trim().replace(/^\$(.*)\$$/,"$1").replace(/^y(?:\s*\(x\))?\s*=/,"") : answer;
+}
+function renderAnswer(answer){
+ answer=answerExpression(answer);
+ return question.kind==="ode"?Formula.renderODE(answer):Formula.render(answer);
+}
 function submittedAnswer(answer){
- try{return Formula.render(answer)}
+ try{return renderAnswer(answer)}
  catch{
    const code=document.createElement("code");
    code.textContent=answer;
@@ -158,9 +165,10 @@ function quiz(){
  const challenging=attempt.chapter!==undefined;
  const event=Boolean(attempt.topic);
  const title=event?"Final RC":challenging?"Chapter "+attempt.chapter+" challenge":"Practice";
+ const placeholder=question.kind==="ode"?"Expression in x, C_1 and C_2":question.kind==="expression"?"Expression in x":question.bounds||question.kind==="scalar"?"Value":"F(x)+C";
  const count=event?`Question ${attempt.number} / ${FinalRC.size} · `:challenging?`Question ${attempt.number} / ${Curriculum.challenges[attempt.chapter].size} · `:"";
  return page(`${previous(event?"finalRC":"desk",event?"Topics":"Study desk")}${xpLine()}${studyHeading(title)}<div class="meta">${count}${event?"":"§ "}${question.section} &nbsp; / &nbsp; Difficulty ${question.rank} / 10</div>${questionPrompt(question)}
- <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${question.kind==="expression"?"Expression in x":question.bounds||question.kind==="scalar"?"Value":"F(x)+C"}" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
+ <form id="answer-form"><label class="answer" for="answer">Your answer <span class="small-label"> · LaTeX</span></label><input id="answer" type="text" maxlength="350" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${placeholder}" required><div id="preview" class="preview" aria-label="Formula preview"></div><button class="primary" type="submit">Submit answer ${icon("arrow")}</button></form>`);
 }
 function review(){
  const steps=question.steps.map(([label,equation],i)=>`<div class="step"><span class="folio">${String(i+1).padStart(2,"0")}</span><div>${Formula.prose(label)}${equation?`<div class="equation">${equation}</div>`:""}</div></div>`).join("");
@@ -318,7 +326,7 @@ document.getElementById("open-history").onclick=()=>{
 app.addEventListener("input",e=>{
  if(e.target.id!=="answer")return;
  const preview=document.getElementById("preview");
- try{preview.innerHTML=Formula.render(e.target.value)}catch{preview.textContent=""}
+ try{preview.innerHTML=renderAnswer(e.target.value)}catch{preview.textContent=""}
 });
 app.addEventListener("submit",e=>{
  e.preventDefault();
@@ -341,7 +349,9 @@ app.addEventListener("submit",e=>{
  const answer=document.getElementById("answer").value.trim();
  if(!answer)return;
  guarded(async()=>{
-   const correct=question.kind==="expression"?Formula.correctExpression(answer,question.answer,question.positive):
+   const expression=answerExpression(answer);
+   const correct=question.kind==="ode"?Formula.correctODE(expression,question.answer):
+     question.kind==="expression"?Formula.correctExpression(expression,question.answer,question.positive):
      question.bounds || question.kind==="scalar"?Formula.correctValue(answer,question.answer):Formula.correct(answer,question.question);
    const tx=await activeUpdate((s,now)=>Saves.finish(s,attempt,correct,now));
    result={correct,answer,reward:tx.value,awards:tx.awards};go("review");
